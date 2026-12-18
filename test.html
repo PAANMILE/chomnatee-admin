@@ -912,7 +912,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     const ICON_BOX_TICK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5-6"/></svg>';
     function tickBtn(s) {
       const on = s.status === 'DONE';
-      const b = btn('btn-tick' + (on ? ' btn-soft-green on' : ''), '', () => toggleTick(s));
+      const b = btn('btn-tick' + (on ? ' btn-gold on' : ''), '', () => toggleTick(s));
       b.innerHTML = on ? ICON_BOX_TICK : ICON_BOX;
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.setAttribute('aria-label', on ? T('ADMIN_TICK_ON_LABEL', 'ติ๊กแล้ว (แตะเพื่อเอาออก)') : T('ADMIN_TICK_OFF_LABEL', 'ติ๊กว่าดูดวงแล้ว'));
@@ -956,11 +956,11 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     function renderTarotQueue(dateStr, v) {
       const box = $('tarotQueueList'); box.innerHTML = '';
       const upcoming = [], done = [];
-      v.slots.forEach(s => (isDone(dateStr, s) ? done : upcoming).push(s));
+      v.slots.slice().sort((a, b) => a.slotIndex - b.slotIndex).forEach(s => (isDone(dateStr, s) ? done : upcoming).push(s));   // ทุกกลุ่มเรียงตามเลขคิว
       upcoming.forEach(s => box.append(tarotCard(s, 'normal', dateStr)));
       if (v.skipped.length) {
         box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_SKIPPED', 'ข้ามไว้')} (${v.skipped.length})`));
-        v.skipped.forEach(s => box.append(tarotCard(Object.assign({ booked: true }, s), 'skipped', dateStr)));
+        v.skipped.slice().sort((a, b) => a.slotIndex - b.slotIndex).forEach(s => box.append(tarotCard(Object.assign({ booked: true }, s), 'skipped', dateStr)));
       }
       if (done.length) {
         box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_DONE', 'เสร็จแล้ว')} (${done.filter(s => s.booked && !s.awaitingPayment).length})`));

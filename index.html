@@ -308,16 +308,18 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     const API_URL = 'https://script.google.com/macros/s/AKfycbyDHT51gMe0lhZt4vy-hTb8k4EVv5LuWIyUzuoclYvyWmErQ1Opcdhtc7ly5h5_nnxY/exec';            // ลิงก์ Web app (.../exec) ของ Apps Script ฝั่ง Admin
     const GOOGLE_CLIENT_ID = '1093724825665-opija5jf4kv2rbj67of25620aqe1asjn.apps.googleusercontent.com';   // OAuth Client ID จาก Google Cloud Console
 
+    // การล็อกอิน: ล็อกอิน Google ครั้งเดียว → เซิร์ฟเวอร์ออก "บัตรผ่านของระบบ" (session) อายุ 30 วัน
+    // เก็บใน localStorage 'adm_sess' และส่งไปกับทุกคำขอแทน Google ID token (ซึ่งอายุแค่ ~1 ชม.)
     let idToken = '', tokenExp = 0, waiters = [], gisReady = false;
-    function b64json(p) { return JSON.parse(decodeURIComponent(escape(atob(p.replace(/-/g, '+').replace(/_/g, '/'))))); }
-    function setToken(t) {
-      idToken = t; tokenExp = b64json(t.split('.')[1]).exp;
-      try { localStorage.setItem('adm_tok', JSON.stringify({ t: t, exp: tokenExp })); } catch (e) {}
+    function setToken(t, exp) {
+      idToken = t; tokenExp = Number(exp) || 0;
+      try { localStorage.setItem('adm_sess', JSON.stringify({ t: t, exp: tokenExp })); } catch (e) {}
     }
-    function clearToken() { idToken = ''; tokenExp = 0; try { localStorage.removeItem('adm_tok'); } catch (e) {} }
+    function clearToken() { idToken = ''; tokenExp = 0; try { localStorage.removeItem('adm_sess'); localStorage.removeItem('adm_tok'); } catch (e) {} }
     function loadSavedToken() {
       try {
-        const o = JSON.parse(localStorage.getItem('adm_tok') || '{}');
+        localStorage.removeItem('adm_tok');   // บัตร Google แบบเดิม (ไม่ใช้แล้ว)
+        const o = JSON.parse(localStorage.getItem('adm_sess') || '{}');
         if (o.t && o.exp > Date.now() / 1000 + 120) { idToken = o.t; tokenExp = o.exp; }
       } catch (e) {}
     }
@@ -327,9 +329,16 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       showLoading(false);
     }
     function onCred(r) {
-      setToken(r.credential);
-      $('loginOverlay').classList.add('hidden');
-      waiters.splice(0).forEach(f => f(idToken));
+      $('loginMsg').textContent = 'กำลังเข้าสู่ระบบ...';
+      fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'startSession', token: r.credential }) })
+        .then(res => res.json())
+        .then(j => {
+          if (!j.ok) { clearToken(); showLogin(j.error || 'เข้าสู่ระบบไม่สำเร็จ'); return; }
+          setToken(j.result.session, j.result.exp);
+          $('loginOverlay').classList.add('hidden');
+          waiters.splice(0).forEach(f => f(idToken));
+        })
+        .catch(() => showLogin('เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'));
     }
     function gisInit() {
       google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onCred, auto_select: true, cancel_on_tap_outside: false });
@@ -384,13 +393,15 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       if (window.google && google.script && google.script.run) { init(); return; }   // อยู่ใน Apps Script: ไม่ต้องล็อกอินซ้ำ
       if (!API_URL || !GOOGLE_CLIENT_ID) { showLogin('ยังไม่ได้ตั้งค่า API_URL / GOOGLE_CLIENT_ID ในไฟล์'); return; }
       loadSavedToken();
+      const hasSession = !!idToken;
+      if (hasSession) init();   // มีบัตรผ่านที่ยังไม่หมดอายุ: เข้าแอปได้เลย ไม่ต้องรอระบบล็อกอิน Google
       let tries = 0;
       (function wait() {
         if (window.google && google.accounts && google.accounts.id) {
           gisInit();
-          ensureToken().then(init);
+          if (!hasSession) ensureToken().then(init);
         } else if (++tries < 100) setTimeout(wait, 100);
-        else showLogin('โหลดระบบล็อกอิน Google ไม่สำเร็จ กรุณารีเฟรชหน้า');
+        else if (!hasSession) showLogin('โหลดระบบล็อกอิน Google ไม่สำเร็จ กรุณารีเฟรชหน้า');
       })();
     }
 

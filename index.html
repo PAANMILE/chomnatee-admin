@@ -722,6 +722,9 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       if (Object.keys(tickPending).length) flushTicksSoon(2000);
       window.addEventListener('online', () => flushTicksSoon(500));
       setInterval(autoDoneTick, 10000);
+      lastRefresh = Date.now();
+      setInterval(silentRefresh, AUTO_REFRESH_MS);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { silentRefresh(); flushTicksSoon(500); } });
     }
 
     // กดปุ่ม "ดูดวงออนไลน์" ทุกครั้ง = กลับมาที่คิวของวันนี้
@@ -845,6 +848,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       if (!need.length) { prefetchSlips(center); return; }
       const range = [];
       for (let d = need[0]; d <= need[need.length - 1]; d = addDays(d, 1)) { range.push(d); inflight[d] = true; }
+      if (refreshCenter) lastRefresh = Date.now();
       if (!tarotDays[center]) showLoading(true);
       server()
         .withSuccessHandler(res => {
@@ -865,6 +869,31 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       if (adminState.activeTab !== 'tarot') return;
       const d = currentDate(), data = tarotDays[d];
       if (data && doneSig(d, viewOf(data)) !== tarotSig) renderTarotView();
+    }
+
+    // ดึงคิวใหม่เบื้องหลัง (ไม่มีตัวหมุน): ทุก 2 นาทีระหว่างที่หน้าคิวดูดวงเปิดอยู่บนจอ และทันทีที่กลับเข้าแอป
+    // ข้ามรอบถ้ากำลังบันทึกข้าม/ติ๊กอยู่ (การ์ดจะได้ไม่กระพริบกลับ) หรือเพิ่งดึงไปไม่ถึง 15 วินาที
+    const AUTO_REFRESH_MS = 120000;
+    let lastRefresh = 0;
+    function silentRefresh() {
+      if (document.hidden || adminState.activeTab !== 'tarot') return;
+      if (Object.keys(statusPending).length || Object.keys(tickPending).length || tickBusy) return;
+      if (Date.now() - lastRefresh < 15000) return;
+      const center = currentDate(), from = addDays(center, -1), to = addDays(center, 5), range = [];
+      for (let d = from; d <= to; d = addDays(d, 1)) { if (inflight[d]) return; range.push(d); }
+      range.forEach(d => inflight[d] = true);
+      lastRefresh = Date.now();
+      server()
+        .withSuccessHandler(res => {
+          range.forEach(d => delete inflight[d]);
+          if (!res || !res.ok) return;
+          mergeDays(res.days);
+          saveBoot();
+          if (adminState.activeTab === 'tarot' && range.indexOf(currentDate()) >= 0) renderTarotView();
+          prefetchSlips(currentDate());
+        })
+        .withFailureHandler(() => { range.forEach(d => delete inflight[d]); })
+        .getAdminTarotRange(from, to);
     }
 
     // ข้าม / ย้อนกลับ: การ์ดย้ายทันที แล้วบันทึกเบื้องหลัง (ไม่สำเร็จ = การ์ดกลับที่เดิม + แจ้งเหตุผล)

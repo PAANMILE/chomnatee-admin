@@ -735,7 +735,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
           card.append(wish);
           const act = el('div', 'q-actions');
           act.append(key === 'PENDING'
-            ? btn('', T('TXT_086', 'ข้าม'), () => changeCandle([item.bookingId], 'SKIPPED'))
+            ? btn('', T('TXT_086', 'ข้าม'), () => { if (confirm(T('CANDLE_SKIP_CONFIRM', 'ข้ามคิวจุดเทียนนี้ไว้ก่อน?'))) changeCandle([item.bookingId], 'SKIPPED'); })
             : btn('', T('TXT_085', 'ย้อนกลับ'), () => changeCandle([item.bookingId], 'PENDING')));
           act.append(callBtn(item.phone), messengerBtn(item.fbName));
           card.append(act);

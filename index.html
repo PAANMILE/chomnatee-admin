@@ -447,23 +447,9 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     const fmtPhone = p => /^0\d{9}$/.test(p) ? p.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : (/^0\d{8}$/.test(p) ? p.replace(/(\d{2})(\d{3})(\d{4})/, '$1-$2-$3') : p);
 
     /* ---------- ปุ่มติดต่อลูกค้า ---------- */
-    // Messenger: คัดลอกชื่อ FB แล้วเปิดกล่องข้อความเพจ (ฟังก์ชันเดิม)
-    function copyText(text) {
-      const val = String(text || '');
-      if (!val) return;
-      fallbackCopy(val);
-      showToast(T('ADMIN_COPIED_FB_MSG', 'คัดลอกชื่อ FB แล้ว') + ': ' + val);
-      // ใส่ {{name}} ในลิงก์เพื่อแทนด้วยชื่อ FB ของลูกค้า เช่น https://www.facebook.com/search/people/?q={{name}}
-    }
+    // ใส่ {{name}} ในลิงก์ ADMIN_INBOX_URL เพื่อแทนด้วยชื่อ FB ของลูกค้า เช่น https://www.facebook.com/search/people/?q={{name}}
     function fbInboxUrl(name) {
       return T('ADMIN_INBOX_URL', 'https://www.facebook.com/search/people/?q={{name}}').trim().replace(/\{\{\s*name\s*\}\}/g, encodeURIComponent(String(name || '')));
-    }
-    function fallbackCopy(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); } catch (e) {}
-      document.body.removeChild(ta);
     }
     function callBtn(phone) {
       const a = el('a', 'btn btn-soft-green', T('CALL_BTN_TEXT', 'โทรเบอร์'));

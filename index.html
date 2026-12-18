@@ -12,6 +12,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <title>ระบบจัดการคิว — ชมนที พยากรณ์</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@600;700&family=Sarabun:wght@400;600;700&display=swap">
   <style>
 /* ===== ธีมร่วม (Client + Admin ใช้ชุดเดียวกัน) ===== */
@@ -302,7 +304,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 
   <script>
     const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-    const PENDING_FB = 'รอระบุชื่อ Facebook';
 
     /* ===================== เชื่อมต่อ Apps Script ผ่าน API + ล็อกอิน Google ===================== */
     const API_URL = 'https://script.google.com/macros/s/AKfycbzlGEX8ICsYN7NhEMMJlza6M2z382bCLflbhp1ODs_24zcd-YcQVuSFllA0bEQ9AsOpvQ/exec';            // ลิงก์ Web app (.../exec) ของ Apps Script ฝั่ง Admin
@@ -366,12 +367,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
           if (name === 'withSuccessHandler') return h => server(h, fail);
           if (name === 'withFailureHandler') return h => server(ok, h);
           return (...args) => {
-            if (window.google && google.script && google.script.run) {   // เปิดจากลิงก์ Apps Script โดยตรง
-              let r = google.script.run;
-              if (ok) r = r.withSuccessHandler(ok);
-              if (fail) r = r.withFailureHandler(fail);
-              return r[name](...args);
-            }
             const call = (retry) => ensureToken().then(tok =>
               fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args, token: tok }) })
                 .then(res => res.json())
@@ -390,7 +385,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 
     function start() {
       startClock();
-      if (window.google && google.script && google.script.run) { init(); return; }   // อยู่ใน Apps Script: ไม่ต้องล็อกอินซ้ำ
       if (!API_URL || !GOOGLE_CLIENT_ID) { showLogin('ยังไม่ได้ตั้งค่า API_URL / GOOGLE_CLIENT_ID ในไฟล์'); return; }
       loadSavedToken();
       const hasSession = !!idToken;

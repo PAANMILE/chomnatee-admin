@@ -219,8 +219,8 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     const PENDING_FB = 'รอระบุชื่อ Facebook';
 
     /* ===================== เชื่อมต่อ Apps Script ผ่าน API + ล็อกอิน Google ===================== */
-    const API_URL = 'https://script.google.com/macros/s/AKfycbyDHT51gMe0lhZt4vy-hTb8k4EVv5LuWIyUzuoclYvyWmErQ1Opcdhtc7ly5h5_nnxY/exec';
-const GOOGLE_CLIENT_ID = '1093724825665-opija5jf4kv2rbj67of25620aqe1asjn.apps.googleusercontent.com';   // OAuth Client ID จาก Google Cloud Console
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyDHT51gMe0lhZt4vy-hTb8k4EVv5LuWIyUzuoclYvyWmErQ1Opcdhtc7ly5h5_nnxY/exec';            // ลิงก์ Web app (.../exec) ของ Apps Script ฝั่ง Admin
+    const GOOGLE_CLIENT_ID = '1093724825665-opija5jf4kv2rbj67of25620aqe1asjn.apps.googleusercontent.com';   // OAuth Client ID จาก Google Cloud Console
 
     let idToken = '', tokenExp = 0, waiters = [], gisReady = false;
     function b64json(p) { return JSON.parse(decodeURIComponent(escape(atob(p.replace(/-/g, '+').replace(/_/g, '/'))))); }
@@ -327,7 +327,8 @@ const GOOGLE_CLIENT_ID = '1093724825665-opija5jf4kv2rbj67of25620aqe1asjn.apps.go
       if (!val) return;
       fallbackCopy(val);
       showToast(T('ADMIN_COPIED_FB_MSG', 'คัดลอกชื่อ FB แล้ว') + ': ' + val);
-      const inbox = T('ADMIN_INBOX_URL', 'https://business.facebook.com/latest/inbox/all').trim();
+      // ใส่ {{name}} ในลิงก์เพื่อแทนด้วยชื่อ FB ของลูกค้า เช่น https://www.facebook.com/search/people/?q={{name}}
+      const inbox = T('ADMIN_INBOX_URL', 'https://www.facebook.com/search/people/?q={{name}}').trim().replace(/\{\{\s*name\s*\}\}/g, encodeURIComponent(val));
       if (inbox) window.open(inbox, '_blank');
     }
     function fallbackCopy(text) {

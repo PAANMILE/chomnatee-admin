@@ -197,9 +197,12 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .slip-thumb{display:block;width:120px;height:160px;object-fit:cover;object-position:top;border-radius:10px;border:1.5px solid var(--gold);background:#fff;cursor:zoom-in}
 .slip-load{width:120px;height:160px;border-radius:10px;border:1.5px dashed var(--border-gold);display:flex;align-items:center;justify-content:center;text-align:center;
   font-size:.9rem;color:var(--text-muted);background:var(--bg-input);cursor:pointer;padding:6px}
-.q-actions{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:6px;margin-top:12px;padding-top:12px;border-top:1px dashed rgba(233,189,85,.3)}
+.q-actions{display:grid;grid-template-columns:80px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px;margin-top:12px;padding-top:12px;border-top:1px dashed rgba(233,189,85,.3)}
 .q-actions .btn{width:100%;min-width:0;min-height:52px;padding:8px 4px;gap:4px;font-size:.98rem;white-space:nowrap;overflow:hidden}
-.q-actions .btn:first-child{padding:8px 14px}
+.q-actions .btn:first-child{padding:8px 4px}   /* ปุ่มแรก (ข้าม / ย้อนกลับ / ติ๊ก / เสร็จสิ้น) กว้างเท่ากันเสมอ */
+/* จอแคบ (เช่น iPhone mini / SE): ลดความกว้างปุ่มแรกและขนาดตัวหนังสือ ให้ทุกปุ่มไม่ล้น ความสูงยังเท่ากัน */
+@media (max-width:400px){.q-actions{grid-template-columns:72px minmax(0,1fr) minmax(0,1fr);gap:5px}.q-actions .btn{font-size:.92rem;padding:8px 2px}.q-actions .btn:first-child{padding:8px 2px}}
+@media (max-width:350px){.q-actions{grid-template-columns:62px minmax(0,1fr) minmax(0,1fr);gap:4px}.q-actions .btn{font-size:.78rem}}
 .q-note{font-size:1rem;color:var(--yellow-text)}
 .group-title{margin:18px 0 10px;font-size:1.2rem}
 
@@ -216,6 +219,10 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .btn,.icon-btn,.tab-btn,.cal-day-btn,.slip-thumb,.slip-load,.date-text{transition:transform .15s ease,filter .15s ease,background-color .15s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 :is(.btn,.icon-btn,.tab-btn,.cal-day-btn,.slip-thumb,.slip-load):active:not(:disabled):not(.empty){transform:scale(.95);filter:brightness(.88)}
 @media (prefers-reduced-motion:reduce){.btn,.icon-btn,.tab-btn,.cal-day-btn,.slip-thumb,.slip-load,.date-text{transition:none}:is(.btn,.icon-btn,.tab-btn,.cal-day-btn,.slip-thumb,.slip-load):active{transform:none}}
+.btn-off{opacity:.45;filter:grayscale(1);cursor:not-allowed}
+.btn-tick .ic{width:1.7em;height:1.7em;stroke-width:2.2}
+.demo-bar{position:sticky;top:0;z-index:40;margin:0 6px 12px;padding:8px 12px;border-radius:12px;border:1.5px dashed var(--gold-light);
+  background:rgba(42,14,12,.94);color:var(--gold-light);font-weight:700;font-size:.92rem;line-height:1.4;text-align:center}
 </style>
 </head>
 <body>
@@ -309,6 +316,34 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     const API_URL = 'https://script.google.com/macros/s/AKfycbzlGEX8ICsYN7NhEMMJlza6M2z382bCLflbhp1ODs_24zcd-YcQVuSFllA0bEQ9AsOpvQ/exec';            // ลิงก์ Web app (.../exec) ของ Apps Script ฝั่ง Admin
     const GOOGLE_CLIENT_ID = '1093724825665-opija5jf4kv2rbj67of25620aqe1asjn.apps.googleusercontent.com';   // OAuth Client ID จาก Google Cloud Console
 
+    /* ===================== โหมดทดสอบ + เวลา ===================== */
+    // ใส่ ?demo=1 ท้ายลิงก์ → โหมดทดสอบ: ใช้ข้อมูลจำลองทั้งหมด ไม่เรียกเซิร์ฟเวอร์ ไม่เขียนชีต ไม่ต้องล็อกอิน
+    // (&time=HH:MM = จำลองเวลาของวันนี้, &done=นาที = จำลอง ADMIN_AUTO_DONE_MINUTES)
+    const QS = new URLSearchParams(location.search);
+    const DEMO = QS.has('demo');
+    const bkk = ms => { const d = new Date(ms + 7 * 3600000); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes() }; };
+    const ymd = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    let clockOffset = 0;
+    if (DEMO && /^\d{1,2}:\d{2}$/.test(QS.get('time') || '')) {
+      const [h, m] = QS.get('time').split(':').map(Number), p = bkk(Date.now());
+      clockOffset = Date.UTC(p.y, p.mo - 1, p.d, h - 7, m) - Date.now();
+    }
+    const nowMs = () => Date.now() + clockOffset;
+    const todayStr = () => { const p = bkk(nowMs()); return ymd(p.y, p.mo, p.d); };
+    const addDays = (ds, n) => { const d = new Date(ds + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    // ข้อมูลที่จำไว้ในเครื่อง (แยกจากของจริงเมื่ออยู่ในโหมดทดสอบ)
+    const KEY = k => (DEMO ? 'demo_' : 'adm_') + k;
+    const store = {
+      get(k) { try { return JSON.parse(localStorage.getItem(KEY(k)) || 'null'); } catch (e) { return null; } },
+      set(k, v) { try { localStorage.setItem(KEY(k), JSON.stringify(v)); } catch (e) {} }
+    };
+    function showDemoBar() {
+      const b = document.createElement('div');
+      b.className = 'demo-bar';
+      b.textContent = 'โหมดทดสอบ — ข้อมูลจำลอง ไม่บันทึกจริง' + (clockOffset ? ' · เวลาจำลอง' : ' · จำลองเวลาได้: เติม &time=11:48 ท้ายลิงก์');
+      document.querySelector('.page').prepend(b);
+    }
+
     // การล็อกอิน: ล็อกอิน Google ครั้งเดียว → เซิร์ฟเวอร์ออก "บัตรผ่านของระบบ" (session) อายุตามที่เซิร์ฟเวอร์กำหนด (ADMIN_SESSION_DAYS_ = 45 วัน)
     // เก็บใน localStorage 'adm_sess' และส่งไปกับทุกคำขอแทน Google ID token (ซึ่งอายุแค่ ~1 ชม.)
     let idToken = '', tokenExp = 0, waiters = [], gisReady = false;
@@ -317,6 +352,16 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       try { localStorage.setItem('adm_sess', JSON.stringify({ t: t, exp: tokenExp })); } catch (e) {}
     }
     function clearToken() { idToken = ''; tokenExp = 0; try { localStorage.removeItem('adm_sess'); localStorage.removeItem('adm_tok'); } catch (e) {} }
+    // บัตรผ่านใช้ไม่ได้ (หมดอายุ / ถูกรีเซ็ต / ไม่มีสิทธิ์) หรือเปลี่ยนบัญชี → ลบคิว สถิติ และรูปสลิปที่จำไว้ในเครื่องทิ้ง
+    // (เช่น มือถือหายแล้วรัน resetAdminSessions: คนที่เก็บได้จะไม่เห็นข้อมูลลูกค้าที่เคยโหลดไว้) · ติ๊กที่ยังไม่ได้ส่งเก็บไว้ (มีแค่เลขคิว)
+    function clearLocalData() {
+      ['boot', 'stats', 'visits', 'cal'].forEach(k => { try { localStorage.removeItem(KEY(k)); } catch (e) {} });
+      Object.keys(tarotDays).forEach(k => delete tarotDays[k]);
+      Object.keys(slipMem).forEach(k => delete slipMem[k]);
+      Object.keys(calCache).forEach(k => delete calCache[k]);
+      adminState.stats = null; adminState.visits = null;
+      slipDB.clear();
+    }
     function loadSavedToken() {
       try {
         localStorage.removeItem('adm_tok');   // บัตร Google แบบเดิม (ไม่ใช้แล้ว)
@@ -356,6 +401,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     }
     function switchAccount() {
       clearToken();
+      clearLocalData();
       try { google.accounts.id.disableAutoSelect(); } catch (e) {}
       showLogin('เลือกบัญชี Google ที่ได้รับสิทธิ์แอดมิน');
     }
@@ -367,13 +413,14 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
           if (name === 'withSuccessHandler') return h => server(h, fail);
           if (name === 'withFailureHandler') return h => server(ok, h);
           return (...args) => {
+            if (DEMO) { DEMO_API.call(name, args).then(r => { if (ok) ok(r); }, e => { if (fail) fail(e); }); return; }
             const call = (retry) => ensureToken().then(tok =>
               fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args, token: tok }) })
                 .then(res => res.json())
                 .then(j => {
                   if (j.ok) { if (ok) ok(j.result); return; }
-                  if (j.code === 'AUTH_EXPIRED' && retry) { clearToken(); return call(false); }
-                  if (j.code === 'DENIED') { clearToken(); showLogin(j.error); return; }
+                  if (j.code === 'AUTH_EXPIRED' && retry) { clearToken(); clearLocalData(); return call(false); }
+                  if (j.code === 'DENIED') { clearToken(); clearLocalData(); showLogin(j.error); return; }
                   if (fail) fail(new Error(j.error));
                 })
             ).catch(() => { if (fail) fail(new Error('เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); });
@@ -385,6 +432,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 
     function start() {
       startClock();
+      if (DEMO) { showDemoBar(); init(); return; }
       if (!API_URL || !GOOGLE_CLIENT_ID) { showLogin('ยังไม่ได้ตั้งค่า API_URL / GOOGLE_CLIENT_ID ในไฟล์'); return; }
       loadSavedToken();
       const hasSession = !!idToken;
@@ -424,7 +472,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     document.addEventListener('touchstart', function () {}, { passive: true }); // ให้ :active ทำงานบน iPhone
     function startClock() {
       const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-      const tick = () => { const e = document.getElementById('clockTxt'); if (e) e.textContent = f.format(new Date()); };
+      const tick = () => { const e = document.getElementById('clockTxt'); if (e) e.textContent = f.format(new Date(nowMs())); };
       tick(); setInterval(tick, 1000);
       alignClockIcon();
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(alignClockIcon);
@@ -471,10 +519,107 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       return a;
     }
 
-    /* ---------- รูปสลิป ---------- */
-    function slipNode(item, autoLoad) {
+    /* ---------- รูปสลิป: เก็บในเครื่อง (IndexedDB) + โหลดล่วงหน้า ---------- */
+    // เก็บสลิปของคิวที่วันดูดวงย้อนหลังไม่เกิน SLIP_KEEP_DAYS วัน (คิวอนาคตเก็บทั้งหมด)
+    // บนเน็ตมือถือ / โหมดประหยัดเน็ต (Chrome Android) โหลดล่วงหน้าเฉพาะวันที่กำลังดู
+    const SLIP_KEEP_DAYS = 60;
+    const slipDB = (() => {
+      let dbp = null;
+      const open = () => dbp || (dbp = new Promise(res => {
+        try {
+          const r = indexedDB.open(KEY('slips'), 1);
+          r.onupgradeneeded = () => { r.result.createObjectStore('slips', { keyPath: 'id' }).createIndex('date', 'date'); };
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => res(null);
+        } catch (e) { res(null); }
+      }));
+      const tx = (mode, fn) => open().then(db => new Promise(res => {
+        if (!db) return res(null);
+        try {
+          const t = db.transaction('slips', mode), out = fn(t.objectStore('slips'));
+          t.oncomplete = () => res(out);
+          t.onerror = t.onabort = () => res(null);
+        } catch (e) { res(null); }
+      }));
+      return {
+        get(ids) {
+          const found = {};
+          return tx('readonly', st => { ids.forEach(id => { const q = st.get(id); q.onsuccess = () => { if (q.result) found[id] = q.result.data; }; }); }).then(() => found);
+        },
+        put(items) { return tx('readwrite', st => { items.forEach(it => st.put(it)); }); },
+        clear() { return tx('readwrite', st => { st.clear(); }); },
+        prune(before) {   // ลบสลิปของคิวที่วันดูดวงก่อน before
+          return tx('readwrite', st => {
+            const c = st.index('date').openCursor(IDBKeyRange.upperBound(before, true));
+            c.onsuccess = () => { const cur = c.result; if (cur) { cur.delete(); cur.continue(); } };
+          });
+        }
+      };
+    })();
+
+    const slipMem = {};          // slipId -> data URL (ที่โหลดแล้ว)
+    const slipWant = {};         // slipId -> วันดูดวง (กำลังหา/รอโหลด)
+    let slipQueue = [], slipActive = 0;
+    const lowData = () => { const c = navigator.connection; return !!(c && (c.saveData || c.type === 'cellular')); };
+
+    function paintSlip(id) {
+      const src = slipMem[id];
+      if (!src) return;
+      document.querySelectorAll(`[data-slip="${id}"]`).forEach(b => {
+        const img = el('img', 'slip-thumb');
+        img.src = src; img.alt = 'สลิป';
+        const url = b.dataset.url;
+        img.onclick = () => openSlip(src, url);
+        b.replaceWith(img);
+      });
+    }
+    function slipFailed(id) {
+      document.querySelectorAll(`[data-slip="${id}"]`).forEach(b => {
+        b.textContent = T('ADMIN_SLIP_OPEN_DRIVE', 'เปิดใน Drive');
+        b.onclick = () => { if (b.dataset.url) window.open(b.dataset.url, '_blank'); };
+      });
+    }
+    // ขอสลิป: หน่วยความจำ → ในเครื่อง → เซิร์ฟเวอร์ · front = แทรกหน้าคิว (รูปที่อยู่บนจอ)
+    function requestSlips(list, front) {   // list: [{ id, date }]
+      const fresh = list.filter(x => x.id && !slipMem[x.id] && !(x.id in slipWant));
+      if (front) {   // รูปที่รอคิวอยู่แล้วแต่อยู่บนจอ → ดันขึ้นหน้าคิว
+        const vis = list.map(x => x.id).filter(id => slipQueue.indexOf(id) >= 0);
+        if (vis.length) { slipQueue = vis.concat(slipQueue.filter(id => vis.indexOf(id) < 0)); pumpSlips(); }
+      }
+      if (!fresh.length) return;
+      fresh.forEach(x => slipWant[x.id] = x.date);
+      const ids = fresh.map(x => x.id);
+      slipDB.get(ids).then(found => {
+        const miss = [];
+        ids.forEach(id => { if (found[id]) { slipMem[id] = found[id]; delete slipWant[id]; paintSlip(id); } else miss.push(id); });
+        slipQueue = front ? miss.concat(slipQueue) : slipQueue.concat(miss);
+        pumpSlips();
+      });
+    }
+    function pumpSlips() {
+      while (slipActive < 2 && slipQueue.length) {
+        const batch = slipQueue.splice(0, 4);
+        slipActive++;
+        server()
+          .withSuccessHandler(map => {
+            slipActive--;
+            const save = [];
+            batch.forEach(id => {
+              const src = (map || {})[id];
+              if (src) { slipMem[id] = src; save.push({ id, date: slipWant[id] || todayStr(), data: src }); paintSlip(id); }
+              else slipFailed(id);
+              delete slipWant[id];
+            });
+            if (save.length) slipDB.put(save);
+            pumpSlips();
+          })
+          .withFailureHandler(() => { slipActive--; batch.forEach(id => delete slipWant[id]); pumpSlips(); })
+          .getSlipImages(batch);
+      }
+    }
+    function slipNode(item, autoLoad, dateStr) {
       if (!item.slipId) return el('span', 'muted', item.slipUrl ? '' : T('ADMIN_NO_SLIP_TEXT', '- (ไม่มีสลิป)'));
-      const cached = adminState.slipCache[item.slipId];
+      const cached = slipMem[item.slipId];
       if (cached) {
         const img = el('img', 'slip-thumb');
         img.src = cached; img.alt = 'สลิป';
@@ -483,42 +628,23 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       }
       const box = el('div', 'slip-load', autoLoad ? T('ADMIN_SLIP_LOADING_TEXT', 'กำลังโหลดสลิป...') : T('ADMIN_SLIP_TAP_TEXT', 'แตะเพื่อดูสลิป'));
       box.dataset.slip = item.slipId;
-      box.dataset.url = item.slipUrl;
-      box.onclick = () => { box.textContent = T('ADMIN_SLIP_LOADING_TEXT', 'กำลังโหลดสลิป...'); fetchSlips([item.slipId]); };
+      box.dataset.url = item.slipUrl || '';
+      box.dataset.date = dateStr || '';
+      box.onclick = () => { box.textContent = T('ADMIN_SLIP_LOADING_TEXT', 'กำลังโหลดสลิป...'); requestSlips([{ id: item.slipId, date: dateStr || todayStr() }], true); };
       if (autoLoad) box.dataset.auto = '1';
       return box;
     }
-    // โหลดสลิปเป็นชุด ๆ ละ 4 รูป แล้วใส่แทนกล่อง placeholder
+    // สลิปที่อยู่บนจอ (โหลดอัตโนมัติ) → แทรกหน้าคิว
     function loadVisibleSlips(container) {
-      const ids = [...new Set([...container.querySelectorAll('[data-slip][data-auto]')].map(e => e.dataset.slip))]
-        .filter(id => !adminState.slipCache[id] && !adminState.slipLoading[id]);
-      for (let i = 0; i < ids.length; i += 4) fetchSlips(ids.slice(i, i + 4));
+      requestSlips([...container.querySelectorAll('[data-slip][data-auto]')].map(e => ({ id: e.dataset.slip, date: e.dataset.date || todayStr() })), true);
     }
-    function fetchSlips(ids) {
-      ids.forEach(id => adminState.slipLoading[id] = true);
-      server()
-        .withSuccessHandler(map => {
-          Object.keys(map || {}).forEach(id => {
-            delete adminState.slipLoading[id];
-            if (!map[id]) {
-              document.querySelectorAll(`[data-slip="${id}"]`).forEach(b => {
-                b.textContent = T('ADMIN_SLIP_OPEN_DRIVE', 'เปิดใน Drive');
-                b.onclick = () => window.open(b.dataset.url, '_blank');
-              });
-              return;
-            }
-            adminState.slipCache[id] = map[id];
-            document.querySelectorAll(`[data-slip="${id}"]`).forEach(b => {
-              const img = el('img', 'slip-thumb');
-              img.src = map[id]; img.alt = 'สลิป';
-              const url = b.dataset.url;
-              img.onclick = () => openSlip(map[id], url);
-              b.replaceWith(img);
-            });
-          });
-        })
-        .withFailureHandler(() => ids.forEach(id => delete adminState.slipLoading[id]))
-        .getSlipImages(ids);
+    // โหลดสลิปล่วงหน้า: วันที่ดู → เมื่อวาน → +1 ถึง +5 (เน็ตมือถือ: เฉพาะวันที่ดู)
+    function prefetchSlips(center) {
+      const days = [center];
+      if (!lowData()) { days.push(addDays(center, -1)); for (let i = 1; i <= 5; i++) days.push(addDays(center, i)); }
+      const list = [];
+      days.forEach(d => { const v = tarotDays[d]; if (v) v.slots.concat(v.skipped).forEach(s => { if (s.slipId) list.push({ id: s.slipId, date: d }); }); });
+      requestSlips(list, false);
     }
     function openSlip(src, url) {
       const box = el('div', 'lightbox');
@@ -566,22 +692,36 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       setText('btnSaveCalendar', T('ADMIN_CALENDAR_SAVE_BTN', 'บันทึก'));
     }
 
+    // เปิดแอป: แสดงคิวที่จำไว้ในเครื่องก่อน แล้วขอค่าตั้งต้น + คิว 7 วัน (เมื่อวาน ถึง +5) ในคำขอเดียว
     function init() {
-      showLoading(true);
+      const t = todayStr(), boot = store.get('boot');
+      adminState.todayStr = t;
+      const p = t.split('-').map(Number);
+      adminState.calYear = p[0]; adminState.calMonthIndex = p[1] - 1;
+      $('tarotDateInput').value = t;
+      if (boot && boot.cfg) { adminState.cfg = boot.cfg; mergeDays(boot.days); applyAdminConfig(); renderTarotView(); }
+      const from = addDays(t, -1), to = addDays(t, 5), range = [];
+      for (let d = from; d <= to; d = addDays(d, 1)) { range.push(d); inflight[d] = true; }
+      if (!tarotDays[t]) showLoading(true);
       server()
         .withSuccessHandler(res => {
+          range.forEach(d => delete inflight[d]);
           showLoading(false);
           if (!res || !res.ok) { showToast((res && res.message) || 'โหลดไม่สำเร็จ'); return; }
           adminState.cfg = res.config || {};
-          adminState.todayStr = res.todayStr;
-          const p = res.todayStr.split('-').map(Number);
-          adminState.calYear = p[0]; adminState.calMonthIndex = p[1] - 1;
-          $('tarotDateInput').value = res.todayStr;
+          if (res.todayStr) adminState.todayStr = res.todayStr;
+          mergeDays(res.days);
+          saveBoot();
           applyAdminConfig();
-          refreshCurrentTab();
+          if (adminState.activeTab === 'tarot') renderTarotView(); else refreshCurrentTab();
+          prefetchSlips(currentDate());
         })
-        .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
-        .getAdminBootstrapData();
+        .withFailureHandler(err => { range.forEach(d => delete inflight[d]); showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
+        .getAdminStart(from, to);
+      slipDB.prune(addDays(t, -SLIP_KEEP_DAYS));
+      if (Object.keys(tickPending).length) flushTicksSoon(2000);
+      window.addEventListener('online', () => flushTicksSoon(500));
+      setInterval(autoDoneTick, 10000);
     }
 
     // กดปุ่ม "ดูดวงออนไลน์" ทุกครั้ง = กลับมาที่คิวของวันนี้
@@ -590,7 +730,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         if (!confirm(T('ADMIN_UNSAVED_MSG', 'ยังไม่ได้บันทึก ต้องการทิ้งการเปลี่ยนแปลงหรือไม่?'))) return;
         adminState.pending = {};
       }
-      $('tarotDateInput').value = adminState.todayStr;
+      $('tarotDateInput').value = todayStr();
       if (adminState.activeTab === 'tarot') { loadTarotQueue(); return; }
       switchTab('tarot');
     }
@@ -616,49 +756,198 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     }
 
     /* ================= แท็บดูดวงออนไลน์ ================= */
-    function shiftDay(n) {
-      const input = $('tarotDateInput');
-      const d = new Date((input.value || adminState.todayStr) + 'T00:00:00Z');
-      d.setUTCDate(d.getUTCDate() + n);
-      input.value = d.toISOString().slice(0, 10);
-      loadTarotQueue();
+    // จำคิวรายวันไว้ + โหลดล่วงหน้า (วันที่ดู -1 ถึง +5) · ข้าม/ย้อนกลับ/ติ๊ก แสดงผลทันทีแล้วบันทึกเบื้องหลัง
+    const tarotDays = {};                       // dateStr -> { slots, skipped } (ข้อมูลล่าสุดจากเซิร์ฟเวอร์)
+    const inflight = {};                        // dateStr -> กำลังโหลด
+    const statusPending = {};                   // bookingId -> 'SKIPPED' | 'PENDING' (ข้าม/ย้อนกลับ ที่รอคำตอบ)
+    const tickPending = store.get('ticks') || {};   // bookingId -> 'DONE' | 'PENDING' (ติ๊กที่ยังไม่ได้บันทึก — จำไว้ในเครื่อง)
+    const currentDate = () => $('tarotDateInput').value || todayStr();
+
+    function mergeDays(days) {
+      Object.keys(days || {}).forEach(d => { tarotDays[d] = { slots: days[d].slots || [], skipped: days[d].skipped || [] }; });
     }
-    function loadTarotQueue() {
-      const dateStr = $('tarotDateInput').value || adminState.todayStr;
+    function saveBoot() {   // จำค่าตั้งต้น + คิวเมื่อวาน ถึง +5 วันไว้ในเครื่อง (เปิดแอปครั้งหน้าแสดงได้ทันที)
+      const t = todayStr(), days = {};
+      for (let i = -1; i <= 5; i++) { const d = addDays(t, i); if (tarotDays[d]) days[d] = tarotDays[d]; }
+      store.set('boot', { cfg: adminState.cfg, days });
+    }
+
+    // คิวถือว่า "เสร็จ" เมื่ออาจารย์ติ๊กแล้ว (DONE) หรือเลยเวลาเริ่มรอบ + ADMIN_AUTO_DONE_MINUTES นาที (วันก่อนหน้า = เลยเวลาทั้งหมด)
+    function autoDoneMin() { const n = Number(adminState.cfg.ADMIN_AUTO_DONE_MINUTES); return n >= 1 && n <= 59 ? Math.floor(n) : 50; }
+    const slotStart = label => { const m = /(\d{1,2})\s*[:.]\s*(\d{2})/.exec(String(label || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
+    function isDone(dateStr, s) {
+      if (s.status === 'DONE') return true;
+      const t = todayStr();
+      if (dateStr !== t) return dateStr < t;
+      const p = bkk(nowMs());
+      return p.h * 60 + p.mi >= slotStart(s.timeSlot) + autoDoneMin();
+    }
+
+    // เปลี่ยนสถานะคิว id ในข้อมูลของวัน (คืนข้อมูลชุดใหม่) — ใช้ทั้งแสดงผลทันที และอัปเดตข้อมูลหลังบันทึกสำเร็จ
+    function applyStatus(data, id, status) {
+      const slots = data.slots.map(x => Object.assign({}, x)), skipped = data.skipped.map(x => Object.assign({}, x));
+      const i = slots.findIndex(x => x.bookingId === id);
+      if (i >= 0) {
+        const it = slots[i];
+        if (status === 'SKIPPED') {
+          skipped.push(Object.assign({}, it, { status: 'SKIPPED' }));
+          slots[i] = { slotIndex: it.slotIndex, timeSlot: it.timeSlot, booked: false, status: 'FREE' };
+        } else it.status = status;
+      } else if (status !== 'SKIPPED') {
+        const j = skipped.findIndex(x => x.bookingId === id);
+        const k = j >= 0 ? slots.findIndex(x => x.slotIndex === skipped[j].slotIndex) : -1;
+        if (k >= 0 && !slots[k].booked) {   // ย้อนกลับได้เฉพาะช่องที่ยังว่าง
+          slots[k] = Object.assign({}, skipped[j], { status, booked: true });
+          skipped.splice(j, 1);
+        }
+      }
+      return { slots, skipped };
+    }
+    function viewOf(data) {   // ข้อมูลจากเซิร์ฟเวอร์ + สิ่งที่กดไว้แต่ยังไม่ได้บันทึก
+      let v = data;
+      Object.keys(statusPending).forEach(id => { v = applyStatus(v, id, statusPending[id]); });
+      Object.keys(tickPending).forEach(id => { v = applyStatus(v, id, tickPending[id]); });
+      return v;
+    }
+    function setCachedStatus(id, status) {
+      Object.keys(tarotDays).forEach(d => { tarotDays[d] = applyStatus(tarotDays[d], id, status); });
+      saveBoot();
+    }
+
+    function setDateLabel(dateStr) {
       const [y, m, d] = dateStr.split('-').map(Number);
       const days = T('THAI_WEEKDAYS', 'อาทิตย์,จันทร์,อังคาร,พุธ,พฤหัสบดี,ศุกร์,เสาร์').split(',');
-      const label = T('ADMIN_DATE_FORMAT', 'วัน{{1}} ที่ {{2}} {{3}} {{4}}', (days[new Date(y, m - 1, d).getDay()] || '').trim(), d, THAI_MONTHS[m - 1], y + 543);
-      setText('tarotDateText', label);
-      document.querySelector('#panelTarot .date-box').classList.toggle('today', dateStr === adminState.todayStr);
-      showLoading(true);
+      setText('tarotDateText', T('ADMIN_DATE_FORMAT', 'วัน{{1}} ที่ {{2}} {{3}} {{4}}', (days[new Date(y, m - 1, d).getDay()] || '').trim(), d, THAI_MONTHS[m - 1], y + 543));
+      document.querySelector('#panelTarot .date-box').classList.toggle('today', dateStr === todayStr());
+    }
+    function shiftDay(n) {
+      const input = $('tarotDateInput');
+      input.value = addDays(input.value || todayStr(), n);
+      loadTarotQueue();
+    }
+    // เปลี่ยนวัน / กดรีเฟรช: แสดงของที่มีทันที แล้วดึงข้อมูลวันนั้นใหม่ + วันที่ยังไม่มีในช่วง -1 ถึง +5
+    function loadTarotQueue() {
+      renderTarotView();
+      ensureDays(currentDate(), true);
+    }
+    function renderTarotView() {
+      const dateStr = currentDate();
+      setDateLabel(dateStr);
+      const data = tarotDays[dateStr];
+      if (!data) { $('tarotQueueList').innerHTML = ''; if (inflight[dateStr]) showLoading(true); return; }
+      showLoading(false);
+      renderTarotQueue(dateStr, viewOf(data));
+    }
+    function ensureDays(center, refreshCenter) {
+      const want = [];
+      for (let i = -1; i <= 5; i++) want.push(addDays(center, i));
+      const need = want.filter(d => !inflight[d] && (!tarotDays[d] || (refreshCenter && d === center)));
+      if (!need.length) { prefetchSlips(center); return; }
+      const range = [];
+      for (let d = need[0]; d <= need[need.length - 1]; d = addDays(d, 1)) { range.push(d); inflight[d] = true; }
+      if (!tarotDays[center]) showLoading(true);
       server()
         .withSuccessHandler(res => {
-          showLoading(false);
-          if (!res || !res.ok) { showToast((res && res.message) || T('TXT_079', 'โหลดคิวดูดวงไม่สำเร็จ')); return; }
-          if (dateStr !== ($('tarotDateInput').value || adminState.todayStr)) return;
-          renderTarotQueue(res.slots || [], res.skipped || []);
+          range.forEach(d => delete inflight[d]);
+          if (!res || !res.ok) { showLoading(false); showToast((res && res.message) || T('TXT_079', 'โหลดคิวดูดวงไม่สำเร็จ')); return; }
+          mergeDays(res.days);
+          saveBoot();
+          if (adminState.activeTab === 'tarot' && range.indexOf(currentDate()) >= 0) renderTarotView();
+          prefetchSlips(currentDate());
         })
-        .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
-        .getAdminTarotByDate(dateStr);
+        .withFailureHandler(err => { range.forEach(d => delete inflight[d]); showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
+        .getAdminTarotRange(need[0], need[need.length - 1]);
     }
-    function changeTarot(id, status) {
-      showLoading(true);
+    // การ์ดย้ายลงกลุ่ม "เสร็จแล้ว" เองเมื่อถึงเวลา (เช็กทุก 10 วินาที ไม่ต้องรีเฟรช)
+    let tarotSig = '';
+    const doneSig = (dateStr, v) => dateStr + '|' + v.slots.map(s => isDone(dateStr, s) ? 1 : 0).join('');
+    function autoDoneTick() {
+      if (adminState.activeTab !== 'tarot') return;
+      const d = currentDate(), data = tarotDays[d];
+      if (data && doneSig(d, viewOf(data)) !== tarotSig) renderTarotView();
+    }
+
+    // ข้าม / ย้อนกลับ: การ์ดย้ายทันที แล้วบันทึกเบื้องหลัง (ไม่สำเร็จ = การ์ดกลับที่เดิม + แจ้งเหตุผล)
+    function changeTarot(s, status) {
+      const id = s.bookingId, dateStr = currentDate();
+      statusPending[id] = status;
+      renderTarotView();
       server()
-        .withSuccessHandler(res => { showLoading(false); if (!res.ok) showToast(res.message); loadTarotQueue(); })
-        .withFailureHandler(err => { showLoading(false); showToast(err.message); })
+        .withSuccessHandler(res => {
+          delete statusPending[id];
+          if (res && res.ok) setCachedStatus(id, status);
+          else showToast((res && res.message) || T('TXT_056', 'เกิดข้อผิดพลาด: '));
+          if (adminState.activeTab === 'tarot') renderTarotView();
+          ensureDays(dateStr, true);
+        })
+        .withFailureHandler(err => {
+          delete statusPending[id];
+          if (adminState.activeTab === 'tarot') renderTarotView();
+          showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || ''));
+        })
         .setTarotStatus(id, status);
     }
+
+    // ติ๊ก (DONE) / เอาติ๊กออก (PENDING): แสดงทันที · รวมทุกการกดในช่วง 1 วินาทีส่งครั้งเดียว · ส่งไม่ได้ = จำไว้แล้วลองใหม่เอง
+    let tickTimer = null, tickBusy = false, tickWarned = false;
+    function toggleTick(s) {
+      tickPending[s.bookingId] = s.status === 'DONE' ? 'PENDING' : 'DONE';
+      store.set('ticks', tickPending);
+      renderTarotView();
+      flushTicksSoon(1000);
+    }
+    function flushTicksSoon(ms) { clearTimeout(tickTimer); tickTimer = setTimeout(flushTicks, ms); }
+    function flushTicks() {
+      if (tickBusy) return flushTicksSoon(1000);
+      const batch = Object.keys(tickPending).map(id => ({ id, status: tickPending[id] }));
+      if (!batch.length) return;
+      tickBusy = true;
+      server()
+        .withSuccessHandler(res => {
+          tickBusy = false; tickWarned = false;
+          const failed = (res && res.failed) || [];
+          batch.forEach(c => {
+            if (tickPending[c.id] !== c.status) return;        // กดซ้ำระหว่างส่ง → ส่งรอบถัดไป
+            delete tickPending[c.id];
+            if (failed.indexOf(c.id) < 0) setCachedStatus(c.id, c.status);
+          });
+          store.set('ticks', tickPending);
+          if (failed.length) { showToast(T('ADMIN_TICK_FAIL_MSG', 'บางคิวติ๊กไม่ได้ (ถูกข้ามหรือยกเลิกแล้ว)')); ensureDays(currentDate(), true); }
+          if (adminState.activeTab === 'tarot') renderTarotView();
+          if (Object.keys(tickPending).length) flushTicksSoon(1000);
+        })
+        .withFailureHandler(() => {
+          tickBusy = false;
+          if (!tickWarned) { tickWarned = true; showToast(T('ADMIN_TICK_RETRY_MSG', 'ยังบันทึกติ๊กไม่ได้ จะลองใหม่อัตโนมัติ')); }
+          flushTicksSoon(15000);
+        })
+        .setTarotDoneMany(batch);
+    }
+
+    const ICON_BOX = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+    const ICON_BOX_TICK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5-6"/></svg>';
+    function tickBtn(s) {
+      const on = s.status === 'DONE';
+      const b = btn('btn-tick' + (on ? ' btn-gold on' : ''), '', () => toggleTick(s));
+      b.innerHTML = on ? ICON_BOX_TICK : ICON_BOX;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', on ? T('ADMIN_TICK_ON_LABEL', 'ติ๊กแล้ว (แตะเพื่อเอาออก)') : T('ADMIN_TICK_OFF_LABEL', 'ติ๊กว่าดูดวงแล้ว'));
+      return b;
+    }
+
     const timeLabel = t => { t = String(t || '').trim(); return /น\.$/.test(t) ? t : t + ' ' + T('TXT_067', 'น.'); };
-    function tarotCard(s, skippedMode) {
+    // mode: 'normal' (ยังไม่ถึงเวลา) | 'skipped' (ข้ามไว้) | 'done' (เสร็จแล้ว)
+    function tarotCard(s, mode, dateStr, retaken) {
       const qp = T('ADMIN_QUEUE_PREFIX', 'คิวที่');
       const title = `${qp} ${s.slotIndex} — ${timeLabel(s.timeSlot)}`;
-      if (!s.booked && !skippedMode) {
+      if (!s.booked) {
         const card = el('div', 'queue-card free');
         card.append(el('b', '', title), el('span', 'muted', T('TXT_082', 'ว่าง')));
         return card;
       }
-      const card = el('div', 'queue-card' + (s.awaitingPayment ? ' wait' : ''));
+      const card = el('div', 'queue-card' + (s.awaitingPayment ? ' wait' : '') + (mode === 'done' ? ' done' : ''));
       card.append(el('div', 'q-pill', title));
+      if (retaken) card.append(el('div', 'q-note', T('ADMIN_RETAKEN_NOTE', 'ช่องนี้มีคนจองแทนแล้ว')));
       if (s.awaitingPayment) {
         card.append(el('div', 'q-note', T('ADMIN_AWAITING_PAYMENT_TEXT', 'ลูกค้ากำลังชำระเงิน (ถือคิวไว้ 15 นาที)')));
         return card;
@@ -668,25 +957,41 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       left.classList.add('q-left-col');
       const ph = phoneRow(s.phone); ph.classList.add('q-phone-bottom');
       left.append(fbBlock(s.fbName), ph);
-      const right = el('div', 'q-right'); right.append(slipNode(s, true));
+      const right = el('div', 'q-right'); right.append(slipNode(s, true, dateStr));
       body.append(left, right);
       body.style.marginTop = '10px'; body.style.alignItems = 'stretch';
       card.append(body);
       const act = el('div', 'q-actions'); act.style.marginTop = '12px';
-      act.append(skippedMode
-        ? btn('', T('TXT_085', 'ย้อนกลับ'), () => changeTarot(s.bookingId, 'PENDING'))
-        : btn('', T('TXT_086', 'ข้าม'), () => { if (confirm(T('TAROT_SKIP_CONFIRM', 'ข้ามคิวนี้และเปิดช่องเวลาให้จองใหม่?'))) changeTarot(s.bookingId, 'SKIPPED'); }));
+      if (mode === 'skipped' && retaken) {   // ช่องมีคนจองแทนแล้ว: ปุ่มเป็นสีเทา กดไม่มีผล · กดครั้งที่ 2 ค่อยแจ้งเหตุผล
+        let taps = 0;
+        const b = btn('btn-off', T('TXT_085', 'ย้อนกลับ'), () => { if (++taps >= 2) { taps = 0; showToast(T('SLOT_RETAKEN_MSG', 'ช่วงเวลานี้มีคนจองแทนแล้ว ย้อนกลับไม่ได้')); } });
+        b.setAttribute('aria-disabled', 'true');
+        act.append(b);
+      } else if (mode === 'skipped') act.append(btn('', T('TXT_085', 'ย้อนกลับ'), () => changeTarot(s, 'PENDING')));
+      else if (mode === 'done') act.append(tickBtn(s));
+      else act.append(btn('', T('TXT_086', 'ข้าม'), () => { if (confirm(T('TAROT_SKIP_CONFIRM', 'ข้ามคิวนี้และเปิดช่องเวลาให้จองใหม่?'))) changeTarot(s, 'SKIPPED'); }));
       act.append(callBtn(s.phone), messengerBtn(s.fbName));
       card.append(act);
       return card;
     }
-    function renderTarotQueue(slots, skipped) {
+    // ลำดับ: คิวที่ยังไม่ถึงเวลา → ข้ามไว้ → เสร็จแล้ว (ล่างสุด)
+    function renderTarotQueue(dateStr, v) {
       const box = $('tarotQueueList'); box.innerHTML = '';
-      slots.forEach(s => box.append(tarotCard(s, false)));
-      if (skipped.length) {
-        box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_SKIPPED', 'ข้ามไว้')} (${skipped.length})`));
-        skipped.forEach(s => box.append(tarotCard(Object.assign({ booked: true }, s), true)));
+      const upcoming = [], done = [];
+      v.slots.slice().sort((a, b) => a.slotIndex - b.slotIndex).forEach(s => (isDone(dateStr, s) ? done : upcoming).push(s));   // ทุกกลุ่มเรียงตามเลขคิว
+      upcoming.forEach(s => box.append(tarotCard(s, 'normal', dateStr)));
+      if (v.skipped.length) {
+        box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_SKIPPED', 'ข้ามไว้')} (${v.skipped.length})`));
+        v.skipped.slice().sort((a, b) => a.slotIndex - b.slotIndex).forEach(s => {
+          const retaken = v.slots.some(x => x.slotIndex === s.slotIndex && x.booked && x.bookingId !== s.bookingId);
+          box.append(tarotCard(Object.assign({ booked: true }, s), 'skipped', dateStr, retaken));
+        });
       }
+      if (done.length) {
+        box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_DONE', 'เสร็จแล้ว')} (${done.filter(s => s.booked && !s.awaitingPayment).length})`));
+        done.forEach(s => box.append(tarotCard(s, 'done', dateStr)));
+      }
+      tarotSig = doneSig(dateStr, v);
       loadVisibleSlips(box);
     }
 
@@ -758,16 +1063,28 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     /* ================= สถิติ ================= */
     const SHORT_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     const baht = n => Number(n || 0).toLocaleString('en-US');
+    // สถิติ: แสดงข้อมูลเดิมที่จำไว้ก่อน แล้วอัปเดตเมื่อได้ข้อมูลใหม่
+    function initStatsYear(res) {
+      if (adminState.statsYear) return;
+      const years = [...new Set(Object.keys(res.months || {}).map(k => Number(k.slice(0, 4))))].sort();
+      adminState.statsYear = years.length ? years[years.length - 1] : Number(todayStr().slice(0, 4));
+    }
     function loadStats() {
-      showLoading(true);
+      const cached = adminState.stats || store.get('stats');
+      if (cached) {
+        adminState.stats = cached;
+        if (!adminState.visits) adminState.visits = store.get('visits');
+        initStatsYear(cached);
+        renderStats();
+      } else showLoading(true);
       server()
         .withSuccessHandler(res => {
           showLoading(false);
-          if (!res || !res.ok) { showToast((res && res.message) || 'โหลดสถิติไม่สำเร็จ'); return; }
+          if (!res || !res.ok) { if (!cached) showToast((res && res.message) || 'โหลดสถิติไม่สำเร็จ'); return; }
           adminState.stats = res;
-          const years = [...new Set(Object.keys(res.months || {}).map(k => Number(k.slice(0, 4))))].sort();
-          if (!adminState.statsYear) adminState.statsYear = years.length ? years[years.length - 1] : Number(adminState.todayStr.slice(0, 4));
-          renderStats();
+          store.set('stats', res);
+          initStatsYear(res);
+          if (adminState.activeTab === 'stats') renderStats();
           loadVisits();
         })
         .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
@@ -775,8 +1092,8 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     }
     function loadVisits() {
       server()
-        .withSuccessHandler(v => { adminState.visits = v; renderVisits(); })
-        .withFailureHandler(err => { adminState.visits = { ok: false, message: err && err.message }; renderVisits(); })
+        .withSuccessHandler(v => { adminState.visits = v; if (v && v.ok) store.set('visits', v); renderVisits(); })
+        .withFailureHandler(err => { if (!(adminState.visits && adminState.visits.ok)) adminState.visits = { ok: false, message: err && err.message }; renderVisits(); })
         .getAdminVisits();
     }
     function renderVisits() {
@@ -855,15 +1172,19 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       adminState.calYear = y; adminState.calMonthIndex = m;
       loadAdminCalendar();
     }
+    const calCache = store.get('cal') || {};   // 'ปี-เดือน' -> ข้อมูลปฏิทิน (แสดงก่อน แล้วอัปเดต)
     function loadAdminCalendar() {
-      const y = adminState.calYear, m = adminState.calMonthIndex;
+      const y = adminState.calYear, m = adminState.calMonthIndex, key = y + '-' + m;
       setText('adminMonthLabel', T('TXT_046', '{{1}} {{2}}', THAI_MONTHS[m], y + 543));
-      showLoading(true);
+      if (calCache[key]) renderAdminCalendar(calCache[key]);
+      else { $('adminCalendarGrid').innerHTML = ''; showLoading(true); }
       server()
         .withSuccessHandler(res => {
           showLoading(false);
           if (!res || !res.ok) { showToast((res && res.message) || T('TXT_088', 'โหลดปฏิทินไม่สำเร็จ')); return; }
-          renderAdminCalendar(res);
+          calCache[key] = res;
+          store.set('cal', calCache);
+          if (adminState.activeTab === 'calendar' && adminState.calYear === y && adminState.calMonthIndex === m) renderAdminCalendar(res);
         })
         .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
         .getAdminClosedDatesMonth(y, m);
@@ -898,6 +1219,97 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + err.message); })
         .saveClosedDates(changes);
     }
+
+
+    /* ===================== ข้อมูลจำลองสำหรับโหมดทดสอบ (ไม่เรียกเซิร์ฟเวอร์) ===================== */
+    // วันนี้: คิว 3 = ข้ามไว้ (ย้อนกลับได้) · คิว 4 = กำลังชำระเงิน · คิว 6 = มีคนจองแทนคนที่ถูกข้าม (ย้อนกลับไม่ได้) · คิว 8 = ว่าง
+    const DEMO_API = (() => {
+      const LABELS = ['11:00 - 12:00', '12:00 - 13:00', '13:00 - 14:00', '14:00 - 15:00', '15:00 - 16:00', '16:00 - 17:00', '17:00 - 18:00', '18:00 - 19:00', '19:00 - 20:00'];
+      const NAMES = ['สมใจ ใจดี', 'Nok Siriporn', 'มาลี ศรีสุข', 'Ploy Chanya', 'กานดา บุญมา', 'Tom Prasert', 'วิภา แสงทอง', 'Ann Kanya', 'ปรีชา มั่นคง', 'Fah Wanida'];
+      const over = {}, closed = {};
+      const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+      const mk = (ds, n, tag) => ({
+        bookingId: 'TR-' + ds.replace(/-/g, '') + '-S' + n + '-DEMO' + (tag || ''), slotIndex: n, timeSlot: LABELS[n - 1],
+        fbName: NAMES[hash(ds + n + (tag || '')) % NAMES.length], phone: '08' + String(hash('p' + ds + n + (tag || '')) % 100000000).padStart(8, '0'),
+        slipId: 'demo-' + ds + '-' + n + (tag || ''), slipUrl: '', amount: 199, status: 'PENDING', booked: true, awaitingPayment: false
+      });
+      const free = n => ({ slotIndex: n, timeSlot: LABELS[n - 1], booked: false, status: 'FREE' });
+      const wait = (ds, n) => Object.assign(mk(ds, n), { fbName: 'รอระบุชื่อ Facebook', phone: '', slipId: '', awaitingPayment: true });
+      function day(ds) {
+        const t = todayStr(), slots = [], skipped = [];
+        LABELS.forEach((_, i) => {
+          const n = i + 1;
+          if (ds === t) {
+            if (n === 3) { skipped.push(Object.assign(mk(ds, n), { status: 'SKIPPED' })); slots.push(free(n)); }
+            else if (n === 4) slots.push(wait(ds, n));
+            else if (n === 6) { skipped.push(Object.assign(mk(ds, n, 'old'), { status: 'SKIPPED' })); slots.push(mk(ds, n, 'new')); }
+            else if (n === 8) slots.push(free(n));
+            else slots.push(mk(ds, n));
+            return;
+          }
+          const r = hash(ds + '#' + n) % 9;
+          if (r < 6) slots.push(mk(ds, n));
+          else if (r === 6) slots.push(free(n));
+          else if (r === 7 && ds > t) slots.push(wait(ds, n));
+          else if (r === 7) slots.push(mk(ds, n));
+          else { skipped.push(Object.assign(mk(ds, n), { status: 'SKIPPED' })); slots.push(free(n)); }
+        });
+        let v = { slots, skipped };
+        Object.keys(over).forEach(id => { v = applyStatus(v, id, over[id]); });
+        return v;
+      }
+      const days = (from, to) => { const o = {}; for (let d = from; d <= to; d = addDays(d, 1)) o[d] = day(d); return o; };
+      const CFG = { ADMIN_AUTO_DONE_MINUTES: /^\d+$/.test(QS.get('done') || '') ? QS.get('done') : '50' };
+      const candle = () => [
+        ['CD-DEMO-1', 'สมชาย', 'ใจงาม', '12/03/2530', '09:30', 'ขอให้การงานราบรื่น ได้เลื่อนตำแหน่ง', 'Somchai Jai'],
+        ['CD-DEMO-2', 'วรรณา', 'สุขสันต์', '01/07/2523', 'ไม่ทราบ', 'สุขภาพแข็งแรง ครอบครัวมีความสุข', 'Wanna S'],
+        ['CD-DEMO-3', 'ธนา', 'มีโชค', '29/02/2528', '14:07', 'การเงินคล่องตัว', 'Thana M']
+      ].map(([id, f, l, bd, bt, w, fb], i) => ({
+        bookingId: id, bookedAt: addDays(todayStr(), -i) + ' 10:0' + i, firstName: f, lastName: l, fullName: f + ' ' + l,
+        birthDateBE: bd, birthTime: bt, wishDetail: w, fbName: fb, amount: 399, status: over[id] || 'PENDING',
+        phone: '08123456' + (70 + i), slipId: 'demo-candle-' + (i + 1), slipUrl: ''
+      }));
+      const slipSvg = id => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#fff"/>' +
+        '<rect x="20" y="20" width="260" height="64" rx="10" fill="#1d6b41"/>' +
+        '<text x="150" y="61" font-size="24" text-anchor="middle" fill="#fff" font-family="sans-serif">สลิปจำลอง</text>' +
+        '<text x="150" y="170" font-size="15" text-anchor="middle" fill="#555" font-family="sans-serif">' + id + '</text>' +
+        '<text x="150" y="250" font-size="40" text-anchor="middle" fill="#222" font-family="sans-serif">฿199.00</text></svg>');
+      const H = {
+        getAdminStart: (from, to) => ({ ok: true, todayStr: todayStr(), timezone: 'Asia/Bangkok', config: CFG, days: days(from, to) }),
+        getAdminBootstrapData: () => ({ ok: true, todayStr: todayStr(), timezone: 'Asia/Bangkok', config: CFG }),
+        getAdminTarotRange: (from, to) => ({ ok: true, days: days(from, to) }),
+        setTarotStatus: (id, st) => {
+          if (st === 'PENDING' && /-DEMOold$/.test(id)) return { ok: false, message: 'ช่วงเวลานี้มีคนจองแทนแล้ว ย้อนกลับไม่ได้' };
+          over[id] = st; return { ok: true };
+        },
+        setTarotDoneMany: changes => { (changes || []).forEach(c => { over[c.id] = c.status; }); return { ok: true, failed: [] }; },
+        getAdminCandleBookings: () => ({ ok: true, items: candle() }),
+        setCandleStatus: (ids, st) => { (ids || []).forEach(id => { over[id] = st; }); return { ok: true }; },
+        getSlipImages: ids => { const o = {}; (ids || []).forEach(id => { o[id] = slipSvg(id); }); return o; },
+        getAdminClosedDatesMonth: (y, m) => {
+          const t = todayStr(), n = new Date(y, m + 1, 0).getDate(), out = [];
+          for (let d = 1; d <= n; d++) {
+            const ds = ymd(y, m + 1, d);
+            out.push({ day: d, dateStr: ds, isClosed: !!closed[ds], booked: day(ds).slots.filter(s => s.booked && !s.awaitingPayment).length, isPast: ds < t });
+          }
+          return { ok: true, year: y, monthIndex: m, firstDayOfWeek: new Date(y, m, 1).getDay(), todayStr: t, days: out };
+        },
+        saveClosedDates: changes => { (changes || []).forEach(c => { closed[c.date] = !!c.close; }); return { ok: true }; },
+        getAdminStats: () => ({ ok: true, tarot: { count: 210, amount: 41790 }, candle: { count: 3, amount: 1197, waiting: 3, done: 0 },
+          months: { '2027-01': { t: 180, tAmt: 35820, c: 0, cAmt: 0 }, '2027-02': { t: 30, tAmt: 5970, c: 0, cAmt: 0 }, '2026-12': { t: 0, tAmt: 0, c: 3, cAmt: 1197 } } }),
+        getAdminVisits: () => { const o = {}; for (let i = 0; i < 30; i++) o[addDays(todayStr(), -i)] = { views: 40 + hash('v' + i) % 60, visits: 20 + hash('w' + i) % 30 }; return { ok: true, days: o }; }
+      };
+      return {
+        call(name, args) {
+          return new Promise((res, rej) => setTimeout(() => {
+            const f = H[name];
+            if (!f) return rej(new Error('ไม่รู้จักคำสั่ง ' + name));
+            try { res(JSON.parse(JSON.stringify(f.apply(null, args)))); } catch (e) { rej(e); }
+          }, name === 'getSlipImages' ? 1800 : 1200 + Math.random() * 600));   // หน่วงเหมือนเซิร์ฟเวอร์จริง
+        }
+      };
+    })();
 
     window.addEventListener('DOMContentLoaded', start);
     window.addEventListener('beforeunload', e => { if (Object.keys(adminState.pending).length) { e.preventDefault(); e.returnValue = ''; } });

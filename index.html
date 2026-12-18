@@ -703,6 +703,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       const from = addDays(t, -1), to = addDays(t, 5), range = [];
       for (let d = from; d <= to; d = addDays(d, 1)) { range.push(d); inflight[d] = true; }
       if (!tarotDays[t]) showLoading(true);
+      const sent = Date.now();
       server()
         .withSuccessHandler(res => {
           range.forEach(d => delete inflight[d]);
@@ -710,7 +711,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
           if (!res || !res.ok) { showToast((res && res.message) || 'โหลดไม่สำเร็จ'); return; }
           adminState.cfg = res.config || {};
           if (res.todayStr) adminState.todayStr = res.todayStr;
-          mergeDays(res.days);
+          mergeDays(res.days, sent);
           saveBoot();
           applyAdminConfig();
           if (adminState.activeTab === 'tarot') renderTarotView(); else refreshCurrentTab();
@@ -724,7 +725,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       setInterval(autoDoneTick, 10000);
       lastRefresh = Date.now();
       setInterval(silentRefresh, AUTO_REFRESH_MS);
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) { silentRefresh(); flushTicksSoon(500); } });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { dayRollover(); silentRefresh(); flushTicksSoon(500); } });
     }
 
     // กดปุ่ม "ดูดวงออนไลน์" ทุกครั้ง = กลับมาที่คิวของวันนี้
@@ -766,8 +767,17 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     const tickPending = store.get('ticks') || {};   // bookingId -> 'DONE' | 'PENDING' (ติ๊กที่ยังไม่ได้บันทึก — จำไว้ในเครื่อง)
     const currentDate = () => $('tarotDateInput').value || todayStr();
 
-    function mergeDays(days) {
-      Object.keys(days || {}).forEach(d => { tarotDays[d] = { slots: days[d].slots || [], skipped: days[d].skipped || [] }; });
+    // sent = เวลาที่ส่งคำขอ: ข้อมูลที่อ่านก่อนการติ๊ก/ข้ามบันทึกเสร็จ อาจยังเป็นค่าเก่า → ใส่ผลที่บันทึกสำเร็จแล้วกลับให้
+    const confirmed = {};                       // bookingId -> { status, at } (ติ๊ก/ข้าม/ย้อนกลับ ที่บันทึกสำเร็จใน 5 นาทีล่าสุด)
+    function mergeDays(days, sent) {
+      const now = Date.now();
+      Object.keys(confirmed).forEach(id => { if (now - confirmed[id].at > 300000) delete confirmed[id]; });
+      const late = sent ? Object.keys(confirmed).filter(id => confirmed[id].at >= sent) : [];
+      Object.keys(days || {}).forEach(d => {
+        let v = { slots: days[d].slots || [], skipped: days[d].skipped || [] };
+        late.forEach(id => { v = applyStatus(v, id, confirmed[id].status); });
+        tarotDays[d] = v;
+      });
     }
     function saveBoot() {   // จำค่าตั้งต้น + คิวเมื่อวาน ถึง +5 วันไว้ในเครื่อง (เปิดแอปครั้งหน้าแสดงได้ทันที)
       const t = todayStr(), days = {};
@@ -813,6 +823,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       return v;
     }
     function setCachedStatus(id, status) {
+      confirmed[id] = { status, at: Date.now() };
       Object.keys(tarotDays).forEach(d => { tarotDays[d] = applyStatus(tarotDays[d], id, status); });
       saveBoot();
     }
@@ -850,11 +861,12 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       for (let d = need[0]; d <= need[need.length - 1]; d = addDays(d, 1)) { range.push(d); inflight[d] = true; }
       if (refreshCenter) lastRefresh = Date.now();
       if (!tarotDays[center]) showLoading(true);
+      const sent = Date.now();
       server()
         .withSuccessHandler(res => {
           range.forEach(d => delete inflight[d]);
           if (!res || !res.ok) { showLoading(false); showToast((res && res.message) || T('TXT_079', 'โหลดคิวดูดวงไม่สำเร็จ')); return; }
-          mergeDays(res.days);
+          mergeDays(res.days, sent);
           saveBoot();
           if (adminState.activeTab === 'tarot' && range.indexOf(currentDate()) >= 0) renderTarotView();
           prefetchSlips(currentDate());
@@ -867,12 +879,24 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     const doneSig = (dateStr, v) => dateStr + '|' + v.slots.map(s => isDone(dateStr, s) ? 1 : 0).join('');
     function autoDoneTick() {
       if (adminState.activeTab !== 'tarot') return;
+      if (dayRollover()) return;
       const d = currentDate(), data = tarotDays[d];
       if (data && doneSig(d, viewOf(data)) !== tarotSig) renderTarotView();
     }
 
     // ดึงคิวใหม่เบื้องหลัง (ไม่มีตัวหมุน): ทุก 2 นาทีระหว่างที่หน้าคิวดูดวงเปิดอยู่บนจอ และทันทีที่กลับเข้าแอป
     // ข้ามรอบถ้ากำลังบันทึกข้าม/ติ๊กอยู่ (การ์ดจะได้ไม่กระพริบกลับ) หรือเพิ่งดึงไปไม่ถึง 15 วินาที
+    // ข้ามวันขณะแอปค้างอยู่ในเครื่อง (เช่น เปิดไว้ตั้งแต่เมื่อคืน): ถ้ากำลังดู "วันนี้" ของวันก่อน → เลื่อนไปวันนี้เอง
+    // (ถ้าตั้งใจดูวันอื่นอยู่ ไม่เปลี่ยนให้)
+    function dayRollover() {
+      const t = todayStr(), old = adminState.todayStr;
+      if (!old || old === t) return false;
+      adminState.todayStr = t;
+      if (currentDate() !== old) return false;
+      $('tarotDateInput').value = t;
+      if (adminState.activeTab === 'tarot') loadTarotQueue();
+      return true;
+    }
     const AUTO_REFRESH_MS = 120000;
     let lastRefresh = 0;
     function silentRefresh() {
@@ -883,11 +907,12 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       for (let d = from; d <= to; d = addDays(d, 1)) { if (inflight[d]) return; range.push(d); }
       range.forEach(d => inflight[d] = true);
       lastRefresh = Date.now();
+      const sent = Date.now();
       server()
         .withSuccessHandler(res => {
           range.forEach(d => delete inflight[d]);
           if (!res || !res.ok) return;
-          mergeDays(res.days);
+          mergeDays(res.days, sent);
           saveBoot();
           if (adminState.activeTab === 'tarot' && range.indexOf(currentDate()) >= 0) renderTarotView();
           prefetchSlips(currentDate());

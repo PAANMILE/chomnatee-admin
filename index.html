@@ -476,7 +476,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       a.href = fbInboxUrl(name);
       // ลิงก์เว็บ (http/https) เปิดแท็บใหม่ ส่วนลิงก์แบบเปิดแอปตรง (เช่น fb://...) ไม่ใส่ target เพื่อไม่ให้ iOS เปิดหน้าต่างขาวซ้อน
       if (/^https?:/i.test(a.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-      a.addEventListener('click', () => copyText(name));
       return a;
     }
 

@@ -216,6 +216,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .btn,.icon-btn,.tab-btn,.cal-day-btn,.slip-thumb,.slip-load,.date-text{transition:transform .15s ease,filter .15s ease,background-color .15s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 :is(.btn,.icon-btn,.tab-btn,.cal-day-btn,.slip-thumb,.slip-load):active:not(:disabled):not(.empty){transform:scale(.95);filter:brightness(.88)}
 @media (prefers-reduced-motion:reduce){.btn,.icon-btn,.tab-btn,.cal-day-btn,.slip-thumb,.slip-load,.date-text{transition:none}:is(.btn,.icon-btn,.tab-btn,.cal-day-btn,.slip-thumb,.slip-load):active{transform:none}}
+.btn-off{opacity:.45;filter:grayscale(1);cursor:not-allowed}
 .btn-tick .ic{width:1.7em;height:1.7em;stroke-width:2.2}
 .demo-bar{position:sticky;top:0;z-index:40;margin:0 6px 12px;padding:8px 12px;border-radius:12px;border:1.5px dashed var(--gold-light);
   background:rgba(42,14,12,.94);color:var(--gold-light);font-weight:700;font-size:.92rem;line-height:1.4;text-align:center}
@@ -921,7 +922,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 
     const timeLabel = t => { t = String(t || '').trim(); return /น\.$/.test(t) ? t : t + ' ' + T('TXT_067', 'น.'); };
     // mode: 'normal' (ยังไม่ถึงเวลา) | 'skipped' (ข้ามไว้) | 'done' (เสร็จแล้ว)
-    function tarotCard(s, mode, dateStr) {
+    function tarotCard(s, mode, dateStr, retaken) {
       const qp = T('ADMIN_QUEUE_PREFIX', 'คิวที่');
       const title = `${qp} ${s.slotIndex} — ${timeLabel(s.timeSlot)}`;
       if (!s.booked) {
@@ -931,6 +932,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       }
       const card = el('div', 'queue-card' + (s.awaitingPayment ? ' wait' : '') + (mode === 'done' ? ' done' : ''));
       card.append(el('div', 'q-pill', title));
+      if (retaken) card.append(el('div', 'q-note', T('ADMIN_RETAKEN_NOTE', 'ช่องนี้มีคนจองแทนแล้ว')));
       if (s.awaitingPayment) {
         card.append(el('div', 'q-note', T('ADMIN_AWAITING_PAYMENT_TEXT', 'ลูกค้ากำลังชำระเงิน (ถือคิวไว้ 15 นาที)')));
         return card;
@@ -945,7 +947,12 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       body.style.marginTop = '10px'; body.style.alignItems = 'stretch';
       card.append(body);
       const act = el('div', 'q-actions'); act.style.marginTop = '12px';
-      if (mode === 'skipped') act.append(btn('', T('TXT_085', 'ย้อนกลับ'), () => changeTarot(s, 'PENDING')));
+      if (mode === 'skipped' && retaken) {   // ช่องมีคนจองแทนแล้ว: ปุ่มเป็นสีเทา กดไม่มีผล · กดครั้งที่ 2 ค่อยแจ้งเหตุผล
+        let taps = 0;
+        const b = btn('btn-off', T('TXT_085', 'ย้อนกลับ'), () => { if (++taps >= 2) { taps = 0; showToast(T('SLOT_RETAKEN_MSG', 'ช่วงเวลานี้มีคนจองแทนแล้ว ย้อนกลับไม่ได้')); } });
+        b.setAttribute('aria-disabled', 'true');
+        act.append(b);
+      } else if (mode === 'skipped') act.append(btn('', T('TXT_085', 'ย้อนกลับ'), () => changeTarot(s, 'PENDING')));
       else if (mode === 'done') act.append(tickBtn(s));
       else act.append(btn('', T('TXT_086', 'ข้าม'), () => { if (confirm(T('TAROT_SKIP_CONFIRM', 'ข้ามคิวนี้และเปิดช่องเวลาให้จองใหม่?'))) changeTarot(s, 'SKIPPED'); }));
       act.append(callBtn(s.phone), messengerBtn(s.fbName));
@@ -960,7 +967,10 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       upcoming.forEach(s => box.append(tarotCard(s, 'normal', dateStr)));
       if (v.skipped.length) {
         box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_SKIPPED', 'ข้ามไว้')} (${v.skipped.length})`));
-        v.skipped.slice().sort((a, b) => a.slotIndex - b.slotIndex).forEach(s => box.append(tarotCard(Object.assign({ booked: true }, s), 'skipped', dateStr)));
+        v.skipped.slice().sort((a, b) => a.slotIndex - b.slotIndex).forEach(s => {
+          const retaken = v.slots.some(x => x.slotIndex === s.slotIndex && x.booked && x.bookingId !== s.bookingId);
+          box.append(tarotCard(Object.assign({ booked: true }, s), 'skipped', dateStr, retaken));
+        });
       }
       if (done.length) {
         box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_DONE', 'เสร็จแล้ว')} (${done.filter(s => s.booked && !s.awaitingPayment).length})`));

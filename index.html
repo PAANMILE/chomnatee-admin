@@ -453,8 +453,9 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       fallbackCopy(val);
       showToast(T('ADMIN_COPIED_FB_MSG', 'คัดลอกชื่อ FB แล้ว') + ': ' + val);
       // ใส่ {{name}} ในลิงก์เพื่อแทนด้วยชื่อ FB ของลูกค้า เช่น https://www.facebook.com/search/people/?q={{name}}
-      const inbox = T('ADMIN_INBOX_URL', 'https://www.facebook.com/search/people/?q={{name}}').trim().replace(/\{\{\s*name\s*\}\}/g, encodeURIComponent(val));
-      if (inbox) window.open(inbox, '_blank');
+    }
+    function fbInboxUrl(name) {
+      return T('ADMIN_INBOX_URL', 'https://www.facebook.com/search/people/?q={{name}}').trim().replace(/\{\{\s*name\s*\}\}/g, encodeURIComponent(String(name || '')));
     }
     function fallbackCopy(text) {
       const ta = document.createElement('textarea');
@@ -469,8 +470,14 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       a.href = 'tel:' + phone;
       return a;
     }
-    function messengerBtn(onClick) {
-      return btn('btn-soft-blue', T('MESSENGER_BTN_TEXT', 'Facebook'), onClick);
+    // ใช้ลิงก์จริง (<a>) แทน window.open เพื่อไม่ให้แอปค้างหน้าขาวตอนกลับจาก Facebook
+    function messengerBtn(name) {
+      const a = el('a', 'btn btn-soft-blue', T('MESSENGER_BTN_TEXT', 'Facebook'));
+      a.href = fbInboxUrl(name);
+      // ลิงก์เว็บ (http/https) เปิดแท็บใหม่ ส่วนลิงก์แบบเปิดแอปตรง (เช่น fb://...) ไม่ใส่ target เพื่อไม่ให้ iOS เปิดหน้าต่างขาวซ้อน
+      if (/^https?:/i.test(a.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      a.addEventListener('click', () => copyText(name));
+      return a;
     }
 
     /* ---------- รูปสลิป ---------- */
@@ -678,7 +685,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       act.append(skippedMode
         ? btn('', T('TXT_085', 'ย้อนกลับ'), () => changeTarot(s.bookingId, 'PENDING'))
         : btn('', T('TXT_086', 'ข้าม'), () => { if (confirm(T('TAROT_SKIP_CONFIRM', 'ข้ามคิวนี้และเปิดช่องเวลาให้จองใหม่?'))) changeTarot(s.bookingId, 'SKIPPED'); }));
-      act.append(callBtn(s.phone), messengerBtn(() => copyText(s.fbName)));
+      act.append(callBtn(s.phone), messengerBtn(s.fbName));
       card.append(act);
       return card;
     }
@@ -739,7 +746,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
           act.append(key === 'PENDING'
             ? btn('', T('TXT_086', 'ข้าม'), () => changeCandle([item.bookingId], 'SKIPPED'))
             : btn('', T('TXT_085', 'ย้อนกลับ'), () => changeCandle([item.bookingId], 'PENDING')));
-          act.append(callBtn(item.phone), messengerBtn(() => copyText(item.fbName)));
+          act.append(callBtn(item.phone), messengerBtn(item.fbName));
           card.append(act);
           box.append(card);
         });

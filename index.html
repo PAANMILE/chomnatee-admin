@@ -754,7 +754,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     function refreshCurrentTab() {
       const t = adminState.activeTab;
       if (t === 'tarot') loadTarotQueue();
-      else if (t === 'candle') { adminState.candle = null; loadCandleQueue(); }
+      else if (t === 'candle') loadCandleQueue();
       else if (t === 'stats') loadStats();
       else loadAdminCalendar();
     }
@@ -1050,15 +1050,27 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     }
 
     /* ================= แท็บจุดเทียน ================= */
+    // แสดงรายการเดิมที่จำไว้ทันที แล้วโหลดข้อมูลใหม่เบื้องหลัง — "กำลังโหลด" เต็มจอเฉพาะตอนยังไม่มีข้อมูล (ครั้งแรกหลังเปิดแอป)
+    // candleSeq: คำตอบที่มาช้ากว่าคำขอใหม่จะถูกทิ้ง · candlePending: ระหว่างบันทึกสถานะ ไม่เอาข้อมูลจากเซิร์ฟเวอร์มาทับการ์ดที่เพิ่งกด
+    let candleSeq = 0, candlePending = 0;
     function loadCandleQueue() {
-      if (adminState.candle) renderCandleQueue(adminState.candle); else showLoading(true);
+      const first = !adminState.candle;
+      if (first) showLoading(true); else renderCandleQueue(adminState.candle);
+      const seq = ++candleSeq;
       server()
         .withSuccessHandler(res => {
-          showLoading(false);
+          if (seq !== candleSeq) return;
+          if (first) showLoading(false);
+          if (candlePending) return;
           if (!res || !res.ok) { showToast((res && res.message) || T('TXT_083', 'โหลดคิวจุดเทียนไม่สำเร็จ')); return; }
-          renderCandleQueue(res.items || []);
+          const items = res.items || [];
+          if (JSON.stringify(items) !== JSON.stringify(adminState.candle)) renderCandleQueue(items);
         })
-        .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
+        .withFailureHandler(err => {
+          if (seq !== candleSeq) return;
+          if (first) showLoading(false);
+          showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || ''));
+        })
         .getAdminCandleBookings();
     }
     function renderCandleQueue(items) {
@@ -1108,9 +1120,10 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       const rank = x => x.status === 'DONE' ? 2 : x.status === 'SKIPPED' ? 1 : 0;
       (adminState.candle || []).forEach(x => { if (ids.indexOf(x.bookingId) >= 0) x.status = status; });
       renderCandleQueue([...(adminState.candle || [])].sort((p, q) => rank(p) - rank(q)));
+      candlePending++; candleSeq++;             // ข้อมูลที่กำลังโหลดอยู่เป็นของก่อนกด → ไม่เอามาทับ
       server()
-        .withSuccessHandler(() => loadCandleQueue())
-        .withFailureHandler(err => { showToast(err.message); adminState.candle = null; loadCandleQueue(); })
+        .withSuccessHandler(() => { candlePending--; loadCandleQueue(); })
+        .withFailureHandler(err => { candlePending--; showToast(err.message); adminState.candle = null; loadCandleQueue(); })
         .setCandleStatus(ids, status);
     }
 

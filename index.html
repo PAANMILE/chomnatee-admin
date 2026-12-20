@@ -130,11 +130,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .fb-name{font-weight:700;font-size:1.4rem;line-height:1.35;overflow-wrap:anywhere;margin:auto 0;padding:5px 0;text-align:center}
 .q-right{flex:none;display:flex;flex-direction:column;gap:8px}
 .q-right>*{display:block}
-.q-sep{border:0;border-top:1px solid rgba(233,189,85,.35);margin:10px 0}
-.q-wish{margin-top:4px;margin-bottom:-3px;font-size:1.05rem}
-.q-wish b{color:var(--text-muted)}
-.q-wish div{white-space:pre-line;overflow-wrap:anywhere;font-weight:600}
-.btn-done{width:88px;align-self:flex-end;min-height:46px;padding:6px 4px;font-size:1rem;border-radius:12px}
 .group-title:first-child{margin-top:0}
 .credit{margin:10px 40px -17px;text-align:center;font-size:.66rem;line-height:1.35;color:var(--text-muted);opacity:.85}
 .stat-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
@@ -185,11 +180,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 /* การ์ดคิว */
 .queue-card{position:relative;border:1px solid var(--border-gold);border-radius:16px;background:var(--bg-soft);padding:14px 12px;margin-bottom:12px;
   box-shadow:inset 0 0 0 3px rgba(20,8,7,.5)}
-.queue-card.free{padding:10px 12px;opacity:.6;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:1.05rem}
 .queue-card.wait{border-style:dashed;opacity:.85}
-.q-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
-.q-no{font:700 1.25rem "Noto Serif Thai",Sarabun,serif;color:var(--gold-light)}
-.q-time{font-weight:700;font-size:1rem;padding:3px 12px;border-radius:999px;background:var(--bg-input);color:var(--gold-light);border:1px solid var(--border-gold);white-space:nowrap}
 .q-info{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:1.1rem;line-height:1.45}
 .q-info dt{color:var(--text-muted);font-weight:700;white-space:nowrap}
 .q-info dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:600}
@@ -210,7 +201,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .cal-day-btn{aspect-ratio:1/1;min-height:46px;min-width:0;border-radius:10px;border:1.5px solid var(--green-border);background:var(--green-bg);color:var(--green-text);
   display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;font:700 1.1rem Sarabun,sans-serif;line-height:1.1;cursor:pointer}
 .cal-day-btn.closed{background:var(--closed-bg);border-color:var(--closed-border);color:var(--closed-text)}
-.cal-day-btn.pending{border:2.5px dashed var(--gold-light)}
 .cal-day-btn.empty{background:none;border-color:transparent;cursor:default}
 .cal-day-btn small{font-size:.75rem;font-weight:700}
 .cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -238,13 +228,9 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .slot-row.booked,.slot-row.ended{border-color:var(--gray-border);background:var(--gray-bg);color:var(--gray-text)}
 .slot-row.held{border-color:var(--yellow-border);background:var(--yellow-bg);color:var(--yellow-text)}
 .slot-row.closed{border-color:var(--closed-border);background:var(--closed-bg);color:var(--closed-text)}
-.slot-row.picked{outline:3px solid var(--gold-light);outline-offset:1px}
 .slot-row.special .t::after{content:" · พิเศษ";font-weight:600;font-size:.85rem;opacity:.8}
 .slot-row.pending{border-style:dashed;border-width:2.5px}
 .sheet-wrap{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
-.sheet{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--bg-card);border:1px solid var(--border-gold);border-radius:18px 18px 0 0;padding:16px 14px 20px}
-.sheet h3{margin:0 0 10px;text-align:center;font-size:1.15rem}
-.sheet .btn{margin-top:6px}
 .popup-wrap{align-items:center;padding:12px}
 .popup-wrap .queue-card{width:100%;max-width:520px;margin:0}
 .add-form{margin-top:14px}
@@ -258,7 +244,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .summary-row strong{text-align:right;min-width:0;overflow-wrap:anywhere}
 .summary-row.total strong{color:var(--gold-light);font-size:1.2rem}
 .btn-back .ic{width:1.2em;height:1.2em}
-.btn-tick .ic{width:1.7em;height:1.7em;stroke-width:2.2}
 .demo-bar{position:sticky;top:0;z-index:40;margin:0 6px 12px;padding:8px 12px;border-radius:12px;border:1.5px dashed var(--gold-light);
   background:rgba(42,14,12,.94);color:var(--gold-light);font-weight:700;font-size:.92rem;line-height:1.4;text-align:center}
 </style>
@@ -564,7 +549,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       window.addEventListener('load', alignClockIcon);
     }
 
-    const adminState = { cfg: {}, todayStr: '', activeTab: 'tarot', calYear: 2027, calMonthIndex: 0, pending: {}, candle: null, slipCache: {}, slipLoading: {}, statsYear: 0, stats: null };
+    const adminState = { cfg: {}, todayStr: '', activeTab: 'tarot', calYear: 2027, calMonthIndex: 0, candle: null, slipCache: {}, slipLoading: {}, statsYear: 0, stats: null };
 
     function T(k, d, ...a) {
       return String((adminState.cfg || {})[k] || d).replace(/\{\s*\{\s*(\d)\s*\}\s*\}/g, (m, i) => a[i - 1]);
@@ -1848,7 +1833,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         '<text x="150" y="250" font-size="40" text-anchor="middle" fill="#222" font-family="sans-serif">฿199.00</text></svg>');
       const H = {
         getAdminStart: (from, to) => ({ ok: true, todayStr: todayStr(), timezone: 'Asia/Bangkok', config: CFG, days: days(from, to) }),
-        getAdminBootstrapData: () => ({ ok: true, todayStr: todayStr(), timezone: 'Asia/Bangkok', config: CFG }),
         getAdminTarotRange: (from, to) => ({ ok: true, days: days(from, to) }),
         setTarotStatus: (id, st) => {
           if (st === 'PENDING' && /-DEMOold$/.test(id)) return { ok: false, message: 'ช่วงเวลานี้มีคนจองแทนแล้ว ย้อนกลับไม่ได้' };

@@ -250,6 +250,8 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .add-form{margin-top:14px}
 .add-form label{display:block;font-weight:700;margin:10px 0 6px}
 .cal-day-btn.sel{outline:3px solid var(--gold-light);outline-offset:1px}
+.top-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.btn-back .ic{width:1.2em;height:1.2em}
 .btn-tick .ic{width:1.7em;height:1.7em;stroke-width:2.2}
 .demo-bar{position:sticky;top:0;z-index:40;margin:0 6px 12px;padding:8px 12px;border-radius:12px;border:1.5px dashed var(--gold-light);
   background:rgba(42,14,12,.94);color:var(--gold-light);font-weight:700;font-size:.92rem;line-height:1.4;text-align:center}
@@ -313,6 +315,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     </section>
 
     <section id="panelCalendar" class="card hidden">
+     <div id="calMainView">
       <div class="cal-head">
         <h2 id="calendarSectionTitle" class="sec-title">ปฏิทิน — เปิด-ปิด วันรับคิว</h2>
       </div>
@@ -335,10 +338,19 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         <div id="legPartial" data-t="ADMIN_CAL_LEGEND_PARTIAL">"ปิด N รอบ" = ปิดบางรอบของวันนั้น</div>
       </div>
 
-      <button type="button" id="btnSaveCalendar" class="btn btn-primary hidden" onclick="saveCalendar()">บันทึก</button>
+     </div>
+     <div id="calDayView" class="hidden">
+      <div class="top-bar"><button type="button" class="btn btn-back" onclick="closeCalDay()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-t="BACK_BTN_TEXT">ย้อนกลับ</span></button></div>
+      <h2 id="calDayTitle" class="sec-title"></h2>
+      <p id="calDayHint" class="sub"></p>
+      <div id="calDaySlots"></div>
+      <button type="button" id="btnCloseDay" class="btn" onclick="toggleCloseDay()">ปิดทั้งวัน</button>
+      <button type="button" id="btnSaveDay" class="btn btn-primary" style="margin-top:8px" onclick="saveCalDay()">บันทึก</button>
+     </div>
     </section>
 
     <section id="panelAdd" class="card hidden">
+     <div id="addCalView">
       <h2 id="addTitle" class="sec-title">เพิ่มคิวดูดวง</h2>
       <p id="addSub" class="sub"></p>
       <div class="month-nav">
@@ -351,7 +363,11 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         <div data-t="TXT_025">พฤ</div><div data-t="TXT_026">ศ</div><div data-t="TXT_027">ส</div>
       </div>
       <div id="addCalendarGrid" class="days-grid"></div>
-      <h3 id="addDayTitle" class="group-title hidden"></h3>
+     </div>
+     <div id="addDayView" class="hidden">
+      <div class="top-bar"><button type="button" class="btn btn-back" onclick="closeAddDay()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-t="BACK_BTN_TEXT">ย้อนกลับ</span></button></div>
+      <h2 id="addDayTitle" class="sec-title"></h2>
+      <p id="addDaySub" class="sub"></p>
       <div id="addSlots"></div>
       <div id="addForm" class="add-form hidden">
         <label for="addFb" data-t="ADMIN_ADD_FB_LABEL">ชื่อ Facebook</label>
@@ -360,6 +376,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         <input id="addPhone" type="tel" inputmode="numeric" autocomplete="off" />
         <button type="button" id="btnAddConfirm" class="btn btn-primary" style="margin-top:14px" onclick="confirmAdd()">ยืนยันการจอง</button>
       </div>
+     </div>
     </section>
 
     <div class="credit" data-t="ADMIN_CREDIT_TEXT">Web &amp; System by PAANMILE — Paanchanasak Nithivechakul</div>
@@ -755,10 +772,13 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       setText('tarotSectionTitle', T('ADMIN_TAROT_TITLE', 'คิว — ดูดวงออนไลน์'));
       setText('candleSectionTitle', T('ADMIN_CANDLE_TITLE_PREFIX', 'คิว — จุดเทียนเสริมดวง'));
       setText('calendarSectionTitle', T('ADMIN_CALENDAR_TITLE', 'ปฏิทิน — เปิด-ปิด วันรับคิว'));
-      setText('calendarHint', T('ADMIN_CALENDAR_SLOT_HINT', 'แตะวันที่เพื่อเปิด/ปิดรอบเวลา แล้วกดปุ่ม "บันทึก" ด้านล่าง'));
+      setText('calendarHint', T('ADMIN_CALENDAR_PICK_DAY', 'กดเลือกวัน'));
+      setText('calDayHint', T('ADMIN_CALENDAR_DAY_HINT', 'แตะช่วงเวลาเพื่อเปิด/ปิดรอบเวลา แล้วกดปุ่ม "บันทึก"'));
+      setText('btnCloseDay', T('ADMIN_CLOSE_DAY_BTN', 'ปิดทั้งวัน'));
+      setText('addDaySub', T('ADMIN_ADD_PICK_SLOT', 'กดเลือกช่วงเวลา'));
       setText('btnAddConfirm', T('ADMIN_ADD_CONFIRM_BTN', 'ยืนยันการจอง'));
       setText('statsSectionTitle', T('ADMIN_STATS_TITLE', 'สถิติการเข้าชมเว็บ'));
-      setText('btnSaveCalendar', T('ADMIN_CALENDAR_SAVE_BTN', 'บันทึก'));
+      setText('btnSaveDay', T('ADMIN_CALENDAR_SAVE_BTN', 'บันทึก'));
     }
 
     // เปิดแอป: แสดงคิวที่จำไว้ในเครื่องก่อน แล้วขอค่าตั้งต้น + คิว 7 วัน (เมื่อวาน ถึง +5) ในคำขอเดียว
@@ -814,18 +834,29 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     // หน้า "+" / สถิติ / ปฏิทิน = หน้าย่อย: เข้าแล้วเพิ่มประวัติ 1 ขั้น → กดย้อนกลับของมือถือ = กลับแท็บดูดวง/จุดเทียนที่เปิดก่อนหน้า
     // อยู่แท็บดูดวง/จุดเทียนแล้วกดย้อนกลับ = ออกจากแอปตามปกติ
     const SUB_TABS = ['stats', 'calendar', 'add'];
-    let lastMain = 'tarot', ignorePop = false;
+    // depth = จำนวนประวัติที่แอปเพิ่มไว้: 0 = แท็บหลัก · 1 = หน้าย่อย · 2 = หน้าของวัน (ในปฏิทิน / หน้า "+")
+    let lastMain = 'tarot', ignorePops = 0, histDepth = 0;
+    function pushHist() { history.pushState({ d: histDepth + 1 }, ''); histDepth++; }
+    function popHistTo(n) { if (histDepth > n) { ignorePops++; history.go(n - histDepth); histDepth = n; } }
+    const dayViewOpen = () => (adminState.activeTab === 'calendar' && !$('calDayView').classList.contains('hidden')) ||
+      (adminState.activeTab === 'add' && !$('addDayView').classList.contains('hidden'));
     function onBack() {
-      if (ignorePop) { ignorePop = false; return; }
+      if (ignorePops > 0) { ignorePops--; return; }
+      histDepth = Math.max(0, histDepth - 1);
+      if (dayViewOpen()) {   // หน้าของวัน → กลับหน้าปฏิทิน
+        const ok = adminState.activeTab === 'calendar' ? closeCalDay(true) : closeAddDay(true);
+        if (!ok) pushHist();
+        return;
+      }
       if (SUB_TABS.indexOf(adminState.activeTab) < 0) return;
-      if (!switchTab(lastMain, { fromBack: true })) history.pushState({ sub: 1 }, '');   // ยกเลิก (มีข้อมูลที่ยังไม่บันทึก) → อยู่หน้าเดิม
+      if (!switchTab(lastMain, { fromBack: true })) pushHist();   // ยกเลิก (มีข้อมูลที่ยังไม่บันทึก) → อยู่หน้าเดิม
     }
     // มีข้อมูลที่ยังไม่บันทึกในหน้าปัจจุบัน → ถามก่อนออก (true = ออกได้)
     function canLeave(nextTab) {
       const cur = adminState.activeTab;
-      if (cur === 'calendar' && nextTab !== 'calendar' && Object.keys(adminState.pending).length) {
+      if (cur === 'calendar' && nextTab !== 'calendar' && calDayDirty()) {
         if (!confirm(T('ADMIN_UNSAVED_MSG', 'ยังไม่ได้บันทึก ต้องการทิ้งการเปลี่ยนแปลงหรือไม่?'))) return false;
-        adminState.pending = {};
+        calDay = null;
       }
       if (cur === 'add' && nextTab !== 'add' && addDirty()) {
         if (!confirm(T('ADMIN_ADD_DISCARD_MSG', 'ยังไม่ได้บันทึก ต้องการทิ้งข้อมูลหรือไม่?'))) return false;
@@ -833,8 +864,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       }
       return true;
     }
-
-    // กดปุ่ม "ดูดวงออนไลน์" ทุกครั้ง = กลับมาที่คิวของวันนี้
     function goTarotToday() {
       if (!canLeave('tarot')) return;
       $('tarotDateInput').value = todayStr();
@@ -846,8 +875,13 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       const from = adminState.activeTab;
       if (!canLeave(tab)) return false;
       const fromSub = SUB_TABS.indexOf(from) >= 0, toSub = SUB_TABS.indexOf(tab) >= 0;
-      if (!fromSub && toSub) { lastMain = from; history.pushState({ sub: 1 }, ''); }
-      else if (fromSub && !toSub && !(opt && opt.fromBack)) { ignorePop = true; history.back(); }   // ถอนประวัติที่เพิ่มไว้ ให้ย้อนกลับครั้งถัดไป = ออกจากแอป
+      // ออกจากหน้าของวัน (ถ้าเปิดอยู่) → กลับเป็นหน้าปฏิทินของแท็บนั้น
+      ['calMainView', 'addCalView'].forEach(id => $(id).classList.remove('hidden'));
+      ['calDayView', 'addDayView'].forEach(id => $(id).classList.add('hidden'));
+      calDay = null;
+      if (!fromSub && toSub) { lastMain = from; pushHist(); }
+      else if (fromSub && toSub) popHistTo(1);
+      else if (fromSub && !toSub && !(opt && opt.fromBack)) popHistTo(0);   // ถอนประวัติที่เพิ่มไว้ ให้ย้อนกลับครั้งถัดไป = ออกจากแอป
       adminState.activeTab = tab;
       $('tabTarot').classList.toggle('active', tab === 'tarot');
       $('tabCandle').classList.toggle('active', tab === 'candle');
@@ -1416,93 +1450,116 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         .withFailureHandler(err => { if (!opt.silent) { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); } })
         .getAdminClosedDatesMonth(y, m);
     }
-    // รอบที่ปิดของวัน: ที่แก้ไว้ (ยังไม่บันทึก) ก่อน ไม่งั้นค่าจากเซิร์ฟเวอร์
     const maxSlotsOf = data => Number(data && data.maxSlots) || 9;
-    function closedOf(d, data) {
-      const p = adminState.pending[d.dateStr];
-      if (p) return p.close ? (p.slots && p.slots.length ? p.slots : Array.from({ length: maxSlotsOf(data) }, (_, i) => i + 1)) : [];
-      return d.closedSlots || (d.isClosed ? Array.from({ length: maxSlotsOf(data) }, (_, i) => i + 1) : []);
-    }
+    const allSlots = data => Array.from({ length: maxSlotsOf(data) }, (_, i) => i + 1);
+    const closedOf = d => d.closedSlots || (d.isClosed ? Array.from({ length: 9 }, (_, i) => i + 1) : []);
     function renderAdminCalendar(data) {
       const grid = $('adminCalendarGrid'); grid.innerHTML = '';
       for (let i = 0; i < data.firstDayOfWeek; i++) grid.append(el('div', 'cal-day-btn empty'));
       data.days.forEach(d => {
-        const cs = closedOf(d, data), whole = cs.length >= maxSlotsOf(data);
-        const b = el('button', 'cal-day-btn' + (whole ? ' closed' : '') + (adminState.pending[d.dateStr] ? ' pending' : ''));
+        const cs = closedOf(d), whole = cs.length >= maxSlotsOf(data);
+        const b = el('button', 'cal-day-btn' + (whole ? ' closed' : ''));
         b.type = 'button';
         const sub = whole ? '✕' : cs.length ? T('ADMIN_CAL_PARTIAL', 'ปิด {{1}} รอบ', cs.length) : (d.booked ? `${d.booked} ${T('ADMIN_CAL_BOOKED_SUFFIX', 'คิว')}` : '');
         b.innerHTML = `<span>${d.day}</span>${sub ? '<small></small>' : ''}`;
         if (sub) b.lastChild.textContent = sub;
         b.disabled = d.isPast;
         b.style.opacity = d.isPast ? 0.35 : 1;
-        b.onclick = () => openSlotSheet(d, data);
+        b.onclick = () => openCalDay(d, data);
         grid.append(b);
       });
-      $('btnSaveCalendar').classList.toggle('hidden', !Object.keys(adminState.pending).length);
+    }
+    const thaiDayTitle = ds => {
+      const [y, m, dd] = ds.split('-').map(Number);
+      const week = T('THAI_WEEKDAYS', 'อาทิตย์,จันทร์,อังคาร,พุธ,พฤหัสบดี,ศุกร์,เสาร์').split(',');
+      return T('ADMIN_DATE_FORMAT', 'วัน{{1}} ที่ {{2}} {{3}} {{4}}', (week[new Date(y, m - 1, dd).getDay()] || '').trim(), dd, THAI_MONTHS[m - 1], y + 543);
+    };
+    // แถบรอบเวลา (หน้าตาเดียวกับหน้าลูกค้าและหน้า "+")
+    function slotRow(label, cls, tagText, onClick) {
+      const row = el('button', 'slot-row' + (cls ? ' ' + cls : ''));
+      row.type = 'button';
+      row.append(el('span', 't', timeLabel(label)), el('span', 'tag', tagText));
+      if (onClick) row.onclick = onClick;
+      return row;
     }
 
-    /* ---------- แผงรอบเวลาของวัน (แตะวันที่ในปฏิทิน) ---------- */
-    // รอบว่าง: แตะสลับ เปิด ↔ ปิด · รอบที่จองแล้ว: แตะ = การ์ดคิวลอยขึ้นมา (ข้าม / ย้ายคิว / ติดต่อ) · รอบที่กำลังชำระเงิน: ปิดไม่ได้
-    function openSlotSheet(d, data) {
-      const wrap = el('div', 'sheet-wrap'), sheet = el('div', 'sheet');
-      wrap.append(sheet);
-      wrap.onclick = e => { if (e.target === wrap) wrap.remove(); };
-      document.body.append(wrap);
-      const [y, m, dd] = d.dateStr.split('-').map(Number);
-      const week = T('THAI_WEEKDAYS', 'อาทิตย์,จันทร์,อังคาร,พุธ,พฤหัสบดี,ศุกร์,เสาร์').split(',');
-      sheet.append(el('h3', '', T('ADMIN_DATE_FORMAT', 'วัน{{1}} ที่ {{2}} {{3}} {{4}}', (week[new Date(y, m - 1, dd).getDay()] || '').trim(), dd, THAI_MONTHS[m - 1], y + 543)));
-      const list = el('div'); list.append(el('p', 'muted', T('ADMIN_SLOTS_LOADING', 'กำลังโหลดรอบเวลา...')));
-      sheet.append(list);
-      const max = maxSlotsOf(data);
-      let picked = closedOf(d, data).slice(), slots = null;
-      const draw = () => {
-        list.innerHTML = '';
-        const all = btn('', T('ADMIN_CLOSE_DAY_BTN', 'ปิดทั้งวัน'), () => {
-          const free = slots.filter(s => s.state === 'free').map(s => s.slotIndex);
-          picked = free.every(n => picked.indexOf(n) >= 0) ? [] : free;   // กดซ้ำ = เปิดทั้งวัน
-          draw();
-        });
-        list.append(all);
-        slots.forEach(s => {
-          const closed = picked.indexOf(s.slotIndex) >= 0;
-          const row = el('button', 'slot-row');
-          row.type = 'button';
-          const tag = el('span', 'tag');
-          row.append(el('span', 't', timeLabel(s.timeSlot)), tag);
-          if (s.state === 'booked') {
-            row.classList.add('booked');
-            tag.textContent = closed ? T('ADMIN_SLOT_BOOKED_CLOSED', 'จองแล้ว · ปิด') : T('SLOT_BOOKED_TEXT', 'จองแล้ว');
-            row.onclick = () => openQueuePopup(s.item, d.dateStr, () => { wrap.remove(); openSlotSheet(d, calCache[adminState.calYear + '-' + adminState.calMonthIndex] || data); });
-          } else if (s.state === 'held') {
-            row.classList.add('held');
-            tag.textContent = T('SLOT_HELD_TEXT', 'รออีก {{1}} นาที', Math.max(1, Math.ceil((s.holdUntilMs - (Date.now() + skew)) / 60000)));
-            row.onclick = () => showToast(T('ADMIN_SLOT_HELD_MSG', 'ลูกค้ากำลังชำระเงิน ปิดรอบนี้ไม่ได้'));
-          } else {
-            row.classList.add(closed ? 'closed' : 'open');
-            tag.textContent = closed ? T('ADMIN_SLOT_CLOSED_TEXT', 'ปิดรับคิว') : T('ADMIN_SLOT_OPEN_TEXT', 'เปิด');
-            row.onclick = () => { picked = closed ? picked.filter(n => n !== s.slotIndex) : picked.concat(s.slotIndex); draw(); };
-          }
-          list.append(row);
-        });
-        list.append(btn('btn-primary', T('ADMIN_SHEET_OK_BTN', 'ตกลง'), () => {
-          const orig = (d.closedSlots || (d.isClosed ? Array.from({ length: max }, (_, i) => i + 1) : [])).slice().sort((a, b) => a - b).join(',');
-          const now = picked.filter(n => slots.some(s => s.slotIndex === n && s.state === 'free') || orig.split(',').indexOf(String(n)) >= 0).sort((a, b) => a - b);
-          if (now.join(',') === orig) delete adminState.pending[d.dateStr];
-          else adminState.pending[d.dateStr] = now.length ? { close: true, slots: now.length >= max ? [] : now } : { close: false };
-          wrap.remove();
-          renderAdminCalendar(data);
-        }));
-      };
-      let skew = 0;
+    /* ---------- หน้าของวัน (ปฏิทินเปิด-ปิด) ---------- */
+    // รอบว่าง: แตะสลับ เปิด ↔ ปิด · รอบที่จองแล้ว: แตะ = การ์ดคิวลอยขึ้นมา · รอบที่กำลังชำระเงิน: ปิดไม่ได้
+    // "บันทึก" = บันทึกลงระบบทันที แล้วกลับหน้าปฏิทิน
+    let calDay = null;   // { d, data, orig: [รอบที่ปิดในระบบ], picked: [ที่เลือกไว้ตอนนี้], slots, skew }
+    const calDayDirty = () => !!(calDay && calDay.slots && calDay.picked.slice().sort((a, b) => a - b).join(',') !== calDay.orig.join(','));
+    function openCalDay(d, data) {
+      calDay = { d, data, orig: closedOf(d).slice().sort((a, b) => a - b), picked: closedOf(d).slice(), slots: null, skew: 0 };
+      $('calMainView').classList.add('hidden'); $('calDayView').classList.remove('hidden');
+      setText('calDayTitle', thaiDayTitle(d.dateStr));
+      if (histDepth < 2) pushHist();
+      window.scrollTo(0, 0);
+      loadCalDaySlots();
+    }
+    function loadCalDaySlots() {
+      const box = $('calDaySlots'), cur = calDay;
+      box.innerHTML = ''; box.append(el('p', 'muted', T('ADMIN_SLOTS_LOADING', 'กำลังโหลดรอบเวลา...')));
       server()
         .withSuccessHandler(res => {
-          if (!res || !res.ok) { wrap.remove(); showToast((res && res.message) || T('TXT_088', 'โหลดปฏิทินไม่สำเร็จ')); return; }
-          skew = (Number(res.nowMs) || Date.now()) - Date.now();
-          slots = res.slots.filter(s => s.slotIndex <= max);
-          draw();
+          if (calDay !== cur) return;
+          if (!res || !res.ok) { box.innerHTML = ''; showToast((res && res.message) || T('TXT_088', 'โหลดปฏิทินไม่สำเร็จ')); return; }
+          cur.skew = (Number(res.nowMs) || Date.now()) - Date.now();
+          cur.slots = res.slots.filter(s => s.slotIndex <= maxSlotsOf(cur.data));
+          drawCalDay();
         })
-        .withFailureHandler(err => { wrap.remove(); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
-        .getAdminDaySlots(d.dateStr);
+        .withFailureHandler(err => { if (calDay === cur) { box.innerHTML = ''; showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); } })
+        .getAdminDaySlots(cur.d.dateStr);
+    }
+    function drawCalDay() {
+      const c = calDay, box = $('calDaySlots'); box.innerHTML = '';
+      c.slots.forEach(s => {
+        const closed = c.picked.indexOf(s.slotIndex) >= 0, changed = closed !== (c.orig.indexOf(s.slotIndex) >= 0);
+        if (s.state === 'booked') box.append(slotRow(s.timeSlot, 'booked', closed ? T('ADMIN_SLOT_BOOKED_CLOSED', 'จองแล้ว · ปิด') : T('SLOT_BOOKED_TEXT', 'จองแล้ว'),
+          () => openQueuePopup(s.item, c.d.dateStr, () => { if (calDay === c) loadCalDaySlots(); })));
+        else if (s.state === 'held') box.append(slotRow(s.timeSlot, 'held', T('SLOT_HELD_TEXT', 'รออีก {{1}} นาที', Math.max(1, Math.ceil((s.holdUntilMs - (Date.now() + c.skew)) / 60000))),
+          () => showToast(T('ADMIN_SLOT_HELD_MSG', 'ลูกค้ากำลังชำระเงิน ปิดรอบนี้ไม่ได้'))));
+        else box.append(slotRow(s.timeSlot, (closed ? 'closed' : '') + (changed ? ' pending' : ''), closed ? T('ADMIN_SLOT_CLOSED_TEXT', 'ปิดรับคิว') : T('ADMIN_SLOT_OPEN_TEXT', 'เปิด'),
+          () => { c.picked = closed ? c.picked.filter(n => n !== s.slotIndex) : c.picked.concat(s.slotIndex); drawCalDay(); }));
+      });
+    }
+    // ปิดทั้งวัน: ปิดทุกรอบที่ว่าง · กดอีกครั้งเมื่อปิดครบแล้ว = เปิดทุกรอบ
+    function toggleCloseDay() {
+      const c = calDay; if (!c || !c.slots) return;
+      const free = c.slots.filter(s => s.state === 'free').map(s => s.slotIndex);
+      c.picked = free.every(n => c.picked.indexOf(n) >= 0) ? c.picked.filter(n => free.indexOf(n) < 0) : c.picked.concat(free.filter(n => c.picked.indexOf(n) < 0));
+      drawCalDay();
+    }
+    // กลับหน้าปฏิทิน (fromBack = มาจากปุ่มย้อนกลับของมือถือ) · คืน false ถ้าผู้ใช้เลือกไม่ทิ้งการแก้ไข
+    function closeCalDay(fromBack) {
+      if (calDayDirty() && !confirm(T('ADMIN_UNSAVED_MSG', 'ยังไม่ได้บันทึก ต้องการทิ้งการเปลี่ยนแปลงหรือไม่?'))) return false;
+      calDay = null;
+      $('calDayView').classList.add('hidden'); $('calMainView').classList.remove('hidden');
+      if (!fromBack) popHistTo(1);
+      const key = adminState.calYear + '-' + adminState.calMonthIndex;
+      if (calCache[key]) renderAdminCalendar(calCache[key]);
+      return true;
+    }
+    function saveCalDay() {
+      const c = calDay; if (!c || !c.slots) return;
+      if (!calDayDirty()) { closeCalDay(); return; }
+      const max = maxSlotsOf(c.data), now = c.picked.slice().sort((a, b) => a - b);
+      const change = now.length ? { date: c.d.dateStr, close: true, slots: now.length >= max ? [] : now } : { date: c.d.dateStr, close: false };
+      showLoading(true);
+      server()
+        .withSuccessHandler(res => {
+          showLoading(false);
+          const busy = (((res && res.refused) || []).find(r => r.date === c.d.dateStr) || { slots: [] }).slots;
+          // ใส่ผลที่บันทึกลงข้อมูลที่จำไว้ทันที (ช่องวันที่ไม่กลับไปแสดงค่าเก่าระหว่างรอข้อมูลใหม่)
+          c.d.closedSlots = (change.close ? (change.slots.length ? change.slots : allSlots(c.data)) : []).filter(n => busy.indexOf(n) < 0);
+          c.d.isClosed = c.d.closedSlots.length >= max;
+          store.set('cal', calCache);
+          showToast(busy.length ? T('ADMIN_CLOSE_REFUSED_MSG', 'บันทึกแล้ว แต่บางรอบมีคนจองอยู่ จึงยังไม่ได้ปิด') : T('ADMIN_CALENDAR_SAVED_MSG', 'บันทึกแล้ว'));
+          calDay = null;
+          closeCalDay();
+          loadAdminCalendar({ silent: true });
+        })
+        .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
+        .saveClosedDates([change]);
     }
     // การ์ดคิวลอยขึ้นมา: หัวการ์ดเป็น [ย้ายคิว] · ข้าม = รอบนั้นว่าง แล้วกลับไปแผงรอบเวลา (ปิดรอบได้ทันที)
     function openQueuePopup(item, dateStr, afterSkip) {
@@ -1515,30 +1572,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       document.body.append(wrap);
       loadVisibleSlips(card);
     }
-    function saveCalendar() {
-      const changes = Object.keys(adminState.pending).map(date => Object.assign({ date }, adminState.pending[date]));
-      showLoading(true);
-      server()
-        .withSuccessHandler(res => {
-          showLoading(false);
-          const refused = (res && res.refused) || [];
-          // ใส่ผลที่บันทึกลงข้อมูลที่จำไว้ทันที (ช่องวันที่จะไม่กลับไปแสดงค่าเก่าระหว่างรอข้อมูลใหม่)
-          const cached = calCache[adminState.calYear + '-' + adminState.calMonthIndex];
-          if (cached) changes.forEach(c => {
-            const d = cached.days.find(x => x.dateStr === c.date); if (!d) return;
-            const busy = (refused.find(r => r.date === c.date) || { slots: [] }).slots;
-            const all = Array.from({ length: maxSlotsOf(cached) }, (_, i) => i + 1);
-            d.closedSlots = c.close ? (c.slots && c.slots.length ? c.slots : all).filter(n => busy.indexOf(n) < 0) : [];
-            d.isClosed = d.closedSlots.length >= maxSlotsOf(cached);
-          });
-          adminState.pending = {};
-          showToast(refused.length ? T('ADMIN_CLOSE_REFUSED_MSG', 'บันทึกแล้ว แต่บางรอบมีคนจองอยู่ จึงยังไม่ได้ปิด') : T('ADMIN_CALENDAR_SAVED_MSG', 'บันทึกแล้ว'));
-          loadAdminCalendar();
-        })
-        .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + err.message); })
-        .saveClosedDates(changes);
-    }
-
     /* ================= หน้า "+" เพิ่มคิวดูดวง / ย้ายคิว ================= */
     // เลือกวัน (ทุกเดือน วันที่ผ่านไปแล้วจองไม่ได้) → เลือกรอบ 06:00–00:00 → กรอกชื่อ FB หรือเบอร์ → ยืนยัน
     const addState = { year: 0, month: 0, date: '', slot: 0, move: null };
@@ -1563,14 +1596,15 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         $('addFb').value = move.fbName && move.fbName !== 'รอระบุชื่อ Facebook' ? move.fbName : '';
         $('addPhone').value = move.phone || '';
       }
-      if (adminState.activeTab === 'add') loadAddPage(); else switchTab('add');
+      $('addDayView').classList.add('hidden'); $('addCalView').classList.remove('hidden');
+      if (adminState.activeTab === 'add') { popHistTo(1); loadAddPage(); } else switchTab('add');
     }
     function loadAddPage(opt) {
       opt = opt || {};
       if (!addState.year) { const p = todayStr().split('-').map(Number); addState.year = p[0]; addState.month = p[1] - 1; }
       const mv = addState.move;
       setText('addTitle', mv ? T('ADMIN_MOVE_TITLE', 'ย้ายคิว') : T('ADMIN_ADD_TITLE', 'เพิ่มคิวดูดวง'));
-      setText('addSub', mv ? T('ADMIN_MOVE_SUB', 'จาก {{1}} · เลือกวันและรอบใหม่', `${fmtDayShort(mv.dateStr)} ${timeLabel(mv.timeSlot)} · ${mv.fbName || mv.phone || ''}`) : T('ADMIN_ADD_SUB', 'เลือกวันและรอบเวลา แล้วกรอกชื่อ Facebook หรือเบอร์โทร'));
+      setText('addSub', mv ? T('ADMIN_MOVE_SUB', 'ย้ายจาก {{1}} · กดเลือกวัน', `${fmtDayShort(mv.dateStr)} ${timeLabel(mv.timeSlot)} · ${mv.fbName || mv.phone || ''}`) : T('ADMIN_ADD_SUB', 'กดเลือกวัน'));
       setText('addMonthLabel', T('TXT_046', '{{1}} {{2}}', THAI_MONTHS[addState.month], addState.year + 543));
       const key = addState.year + '-' + addState.month;
       if (calCache[key]) renderAddCalendar(calCache[key]); else $('addCalendarGrid').innerHTML = '';
@@ -1585,8 +1619,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         })
         .withFailureHandler(err => { showLoading(false); showToast(T('TXT_056', 'เกิดข้อผิดพลาด: ') + (err && err.message || '')); })
         .getAdminClosedDatesMonth(y, m);
-      if (addState.date) loadAddSlots(addState.date);
-      else { $('addDayTitle').classList.add('hidden'); $('addSlots').innerHTML = ''; $('addForm').classList.add('hidden'); }
+      if (addState.date && !$('addDayView').classList.contains('hidden')) loadAddSlots(addState.date, true);
     }
     const fmtDayShort = ds => { const [y, m, d] = String(ds || '').split('-').map(Number); return y ? `${d} ${SHORT_MONTHS[m - 1]} ${y + 543}` : ''; };
     function changeAddMonth(delta) {
@@ -1605,16 +1638,31 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         if (d.booked) b.lastChild.textContent = `${d.booked} ${T('ADMIN_CAL_BOOKED_SUFFIX', 'คิว')}`;
         b.disabled = d.isPast;
         b.style.opacity = d.isPast ? 0.35 : 1;
-        b.onclick = () => { addState.date = d.dateStr; addState.slot = 0; renderAddCalendar(data); loadAddSlots(d.dateStr); };
+        b.onclick = () => openAddDay(d.dateStr, data);
         grid.append(b);
       });
     }
+    // แตะวัน → หน้าของวันนั้น (ปุ่มย้อนกลับ + วันที่ + "กดเลือกช่วงเวลา" + รายการรอบ + ช่องกรอก)
+    function openAddDay(dateStr, data) {
+      addState.date = dateStr; addState.slot = 0;
+      renderAddCalendar(data);
+      $('addCalView').classList.add('hidden'); $('addDayView').classList.remove('hidden');
+      if (histDepth < 2) pushHist();
+      window.scrollTo(0, 0);
+      loadAddSlots(dateStr);
+    }
+    // กลับหน้าปฏิทินของหน้า "+" (fromBack = ปุ่มย้อนกลับของมือถือ) · เลือกรอบไว้แล้วจะถามก่อน
+    function closeAddDay(fromBack) {
+      if (addState.slot && !confirm(T('ADMIN_ADD_DISCARD_MSG', 'ยังไม่ได้บันทึก ต้องการทิ้งข้อมูลหรือไม่?'))) return false;
+      addState.slot = 0;
+      $('addForm').classList.add('hidden');
+      $('addDayView').classList.add('hidden'); $('addCalView').classList.remove('hidden');
+      if (!fromBack) popHistTo(1);
+      return true;
+    }
     let addSlotsSeq = 0;
     function loadAddSlots(dateStr, keepPick) {
-      const [y, m, dd] = dateStr.split('-').map(Number);
-      const week = T('THAI_WEEKDAYS', 'อาทิตย์,จันทร์,อังคาร,พุธ,พฤหัสบดี,ศุกร์,เสาร์').split(',');
-      setText('addDayTitle', T('ADMIN_DATE_FORMAT', 'วัน{{1}} ที่ {{2}} {{3}} {{4}}', (week[new Date(y, m - 1, dd).getDay()] || '').trim(), dd, THAI_MONTHS[m - 1], y + 543));
-      $('addDayTitle').classList.remove('hidden');
+      setText('addDayTitle', thaiDayTitle(dateStr));
       const box = $('addSlots');
       box.innerHTML = '';
       box.append(el('p', 'muted', T('ADMIN_SLOTS_LOADING', 'กำลังโหลดรอบเวลา...')));
@@ -1817,7 +1865,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     })();
 
     window.addEventListener('DOMContentLoaded', start);
-    window.addEventListener('beforeunload', e => { if (Object.keys(adminState.pending).length) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('beforeunload', e => { if (calDayDirty() || addDirty()) { e.preventDefault(); e.returnValue = ''; } });
   </script>
 </body>
 </html>

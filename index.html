@@ -1255,7 +1255,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         list.forEach(item => {
           const card = el('div', 'queue-card');
           if (key === 'PENDING') {
-            const copy = btn('grow', T('ADMIN_COPY_BTN', 'คัดลอกข้อมูล'), () => copyText(candleText(item)));
+            const copy = btn('grow', T('ADMIN_COPY_BTN', 'กดเพื่อคัดลอกข้อมูล'), () => copyText(candleText(item)));
             card.append(headRow(copy, btn('btn-gold', T('ADMIN_CANDLE_FINISH_BTN', 'เสร็จสิ้น'), () => changeCandle([item.bookingId], 'DONE'))));
           } else card.append(headRow(el('div', 'q-pill', T('ADMIN_CANDLE_PAID_PILL', 'จอง {{1}}', shortStamp(item.paidAt || item.bookedAt)))));
           card.append(cardBody(item, todayStr()));

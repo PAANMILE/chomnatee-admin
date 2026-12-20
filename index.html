@@ -108,11 +108,10 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 /* ===== เฉพาะหน้าแอดมิน ===== */
 .btn-refresh{width:50px;min-height:50px;padding:0;font-size:1.4rem;border-radius:14px;flex:none}
 .toolbar{margin:0 0 12px}
-.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center}
+.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:center}
 .clock{height:50px;display:flex;align-items:center;justify-content:center;font:700 1.8rem/1 "Noto Serif Thai",Sarabun,serif;color:var(--gold-light);letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tool-icons{display:flex;gap:8px;justify-content:flex-end}
-.clock{display:flex;align-items:center;justify-content:flex-start;gap:6px;overflow:visible}
-.clock-ic{width:44px;height:44px;flex:none;color:var(--gold-light);stroke-width:1.6}
+.clock{display:flex;align-items:center;justify-content:center;overflow:visible}
 .icon-btn{width:50px;height:50px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:14px;border:1px solid var(--border-gold);
   background:var(--accent-soft);color:var(--gold-light);font-size:1.5rem;cursor:pointer}
 .icon-btn.active{background:linear-gradient(180deg,#f6d57e,#c8942f);color:#2a0e0c;border-color:#f6d57e}
@@ -269,7 +268,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     </div>
 
     <div class="toolbar">
-      <div id="clock" class="clock"><svg class="ic clock-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="clockTxt">--:--:--</span></div>
+      <div id="clock" class="clock"><span id="clockTxt">--:--:--</span></div>
       <div class="tool-icons">
         <button id="btnAdd" type="button" class="icon-btn" onclick="openAddPage()" aria-label="เพิ่มคิว"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <button id="btnStats" type="button" class="icon-btn" onclick="switchTab('stats')" aria-label="สถิติ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
@@ -517,36 +516,11 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       })();
     }
 
-    // จัดไอคอนนาฬิกาให้อยู่กึ่งกลางแนวตั้งเทียบกับ "ตัวเลข" จริง (ไม่ขึ้นกับ metrics ของฟอนต์)
-    function alignClockIcon() {
-      try {
-        const ic = document.querySelector('.clock-ic'), tx = document.getElementById('clockTxt');
-        if (!ic || !tx) return;
-        ic.style.transform = '';
-        const cs = getComputedStyle(tx);
-        const ctx = document.createElement('canvas').getContext('2d');
-        ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-        const m = ctx.measureText('0123456789:');
-        if (!m.actualBoundingBoxAscent) return;
-        const mk = document.createElement('span');
-        mk.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
-        tx.appendChild(mk);
-        const base = mk.getBoundingClientRect().top;
-        mk.remove();
-        const digitsMid = base + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2;
-        const r = ic.getBoundingClientRect();
-        const d = digitsMid - (r.top + r.height / 2);
-        if (isFinite(d)) ic.style.transform = 'translateY(' + d.toFixed(1) + 'px)';
-      } catch (e) {}
-    }
     document.addEventListener('touchstart', function () {}, { passive: true }); // ให้ :active ทำงานบน iPhone
     function startClock() {
       const f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
       const tick = () => { const e = document.getElementById('clockTxt'); if (e) e.textContent = f.format(new Date(nowMs())); };
       tick(); setInterval(tick, 1000);
-      alignClockIcon();
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(alignClockIcon);
-      window.addEventListener('load', alignClockIcon);
     }
 
     const adminState = { cfg: {}, todayStr: '', activeTab: 'tarot', calYear: 2027, calMonthIndex: 0, candle: null, slipCache: {}, slipLoading: {}, statsYear: 0, stats: null };

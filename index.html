@@ -251,6 +251,12 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .add-form label{display:block;font-weight:700;margin:10px 0 6px}
 .cal-day-btn.sel{outline:3px solid var(--gold-light);outline-offset:1px}
 .top-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.summary-box{background:var(--bg-soft);border:1px solid var(--border-soft);border-radius:14px;padding:12px 14px;margin:18px 0 16px}
+.summary-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed rgba(233,189,85,.2);font-size:1.05rem}
+.summary-row:last-child{border-bottom:0}
+.summary-row span{font-weight:700;flex:none;color:var(--text-muted)}
+.summary-row strong{text-align:right;min-width:0;overflow-wrap:anywhere}
+.summary-row.total strong{color:var(--gold-light);font-size:1.2rem}
 .btn-back .ic{width:1.2em;height:1.2em}
 .btn-tick .ic{width:1.7em;height:1.7em;stroke-width:2.2}
 .demo-bar{position:sticky;top:0;z-index:40;margin:0 6px 12px;padding:8px 12px;border-radius:12px;border:1.5px dashed var(--gold-light);
@@ -369,13 +375,18 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       <h2 id="addDayTitle" class="sec-title"></h2>
       <p id="addDaySub" class="sub"></p>
       <div id="addSlots"></div>
-      <div id="addForm" class="add-form hidden">
+     </div>
+     <div id="addFormView" class="hidden">
+      <div class="top-bar"><button type="button" class="btn btn-back" onclick="closeAddForm()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-t="BACK_BTN_TEXT">ย้อนกลับ</span></button></div>
+      <h2 class="sec-title" data-t="CONTACT_SECTION_TITLE">ข้อมูลติดต่อ</h2>
+      <div class="add-form">
         <label for="addFb" data-t="ADMIN_ADD_FB_LABEL">ชื่อ Facebook</label>
         <input id="addFb" type="text" autocomplete="off" />
-        <label for="addPhone" data-t="ADMIN_ADD_PHONE_LABEL">เบอร์โทร</label>
-        <input id="addPhone" type="tel" inputmode="numeric" autocomplete="off" />
-        <button type="button" id="btnAddConfirm" class="btn btn-primary" style="margin-top:14px" onclick="confirmAdd()">ยืนยันการจอง</button>
+        <label for="addPhone" data-t="ADMIN_ADD_PHONE_LABEL">เบอร์โทรศัพท์</label>
+        <input id="addPhone" type="tel" inputmode="numeric" autocomplete="off" maxlength="16" />
       </div>
+      <div id="addSummary" class="summary-box"></div>
+      <button type="button" id="btnAddConfirm" class="btn btn-primary" onclick="confirmAdd()">ยืนยันการจอง</button>
      </div>
     </section>
 
@@ -711,7 +722,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         img.onclick = () => openSlip(cached, item.slipUrl);
         return img;
       }
-      const box = el('div', 'slip-load', autoLoad ? T('ADMIN_SLIP_LOADING_TEXT', 'กำลังโหลดสลิป...') : T('ADMIN_SLIP_TAP_TEXT', 'แตะเพื่อดูสลิป'));
+      const box = el('div', 'slip-load', autoLoad ? T('ADMIN_SLIP_LOADING_TEXT', 'กำลังโหลดสลิป...') : T('ADMIN_SLIP_TAP_TEXT', 'กดเพื่อดูสลิป'));
       box.dataset.slip = item.slipId;
       box.dataset.url = item.slipUrl || '';
       box.dataset.date = dateStr || '';
@@ -773,7 +784,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       setText('candleSectionTitle', T('ADMIN_CANDLE_TITLE_PREFIX', 'คิว — จุดเทียนเสริมดวง'));
       setText('calendarSectionTitle', T('ADMIN_CALENDAR_TITLE', 'ปฏิทิน — เปิด-ปิด วันรับคิว'));
       setText('calendarHint', T('ADMIN_CALENDAR_PICK_DAY', 'กดเลือกวัน'));
-      setText('calDayHint', T('ADMIN_CALENDAR_DAY_HINT', 'แตะช่วงเวลาเพื่อเปิด/ปิดรอบเวลา แล้วกดปุ่ม "บันทึก"'));
+      setText('calDayHint', T('ADMIN_CALENDAR_DAY_HINT', 'กดช่วงเวลาเพื่อเปิด/ปิดรอบเวลา แล้วกดปุ่ม "บันทึก"'));
       setText('btnCloseDay', T('ADMIN_CLOSE_DAY_BTN', 'ปิดทั้งวัน'));
       setText('addDaySub', T('ADMIN_ADD_PICK_SLOT', 'กดเลือกช่วงเวลา'));
       setText('btnAddConfirm', T('ADMIN_ADD_CONFIRM_BTN', 'ยืนยันการจอง'));
@@ -843,6 +854,10 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     function onBack() {
       if (ignorePops > 0) { ignorePops--; return; }
       histDepth = Math.max(0, histDepth - 1);
+      if (adminState.activeTab === 'add' && !$('addFormView').classList.contains('hidden')) {   // หน้าข้อมูลติดต่อ → กลับหน้ารอบเวลา
+        if (!closeAddForm(true)) pushHist();
+        return;
+      }
       if (dayViewOpen()) {   // หน้าของวัน → กลับหน้าปฏิทิน
         const ok = adminState.activeTab === 'calendar' ? closeCalDay(true) : closeAddDay(true);
         if (!ok) pushHist();
@@ -877,7 +892,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       const fromSub = SUB_TABS.indexOf(from) >= 0, toSub = SUB_TABS.indexOf(tab) >= 0;
       // ออกจากหน้าของวัน (ถ้าเปิดอยู่) → กลับเป็นหน้าปฏิทินของแท็บนั้น
       ['calMainView', 'addCalView'].forEach(id => $(id).classList.remove('hidden'));
-      ['calDayView', 'addDayView'].forEach(id => $(id).classList.add('hidden'));
+      ['calDayView', 'addDayView', 'addFormView'].forEach(id => $(id).classList.add('hidden'));
       calDay = null;
       if (!fromSub && toSub) { lastMain = from; pushHist(); }
       else if (fromSub && toSub) popHistTo(1);
@@ -1579,7 +1594,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     function resetAdd() {
       addState.slot = 0; addState.move = null;
       $('addFb').value = ''; $('addPhone').value = '';
-      $('addForm').classList.add('hidden');
     }
     // opt.move = คิวที่จะย้าย ({ bookingId, fbName, phone, dateStr, slotIndex, timeSlot, ... })
     function openAddPage(opt) {
@@ -1596,7 +1610,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         $('addFb').value = move.fbName && move.fbName !== 'รอระบุชื่อ Facebook' ? move.fbName : '';
         $('addPhone').value = move.phone || '';
       }
-      $('addDayView').classList.add('hidden'); $('addCalView').classList.remove('hidden');
+      $('addDayView').classList.add('hidden'); $('addFormView').classList.add('hidden'); $('addCalView').classList.remove('hidden');
       if (adminState.activeTab === 'add') { popHistTo(1); loadAddPage(); } else switchTab('add');
     }
     function loadAddPage(opt) {
@@ -1655,7 +1669,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     function closeAddDay(fromBack) {
       if (addState.slot && !confirm(T('ADMIN_ADD_DISCARD_MSG', 'ยังไม่ได้บันทึก ต้องการทิ้งข้อมูลหรือไม่?'))) return false;
       addState.slot = 0;
-      $('addForm').classList.add('hidden');
       $('addDayView').classList.add('hidden'); $('addCalView').classList.remove('hidden');
       if (!fromBack) popHistTo(1);
       return true;
@@ -1666,7 +1679,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       const box = $('addSlots');
       box.innerHTML = '';
       box.append(el('p', 'muted', T('ADMIN_SLOTS_LOADING', 'กำลังโหลดรอบเวลา...')));
-      if (!keepPick) { addState.slot = 0; $('addForm').classList.add('hidden'); }
+      if (!keepPick) addState.slot = 0;
       const seq = ++addSlotsSeq;
       server()
         .withSuccessHandler(res => {
@@ -1681,7 +1694,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       const box = $('addSlots'); box.innerHTML = '';
       const skew = (Number(res.nowMs) || Date.now()) - Date.now();
       res.slots.forEach(s => {
-        const row = el('button', 'slot-row' + (s.special ? ' special' : '') + (addState.slot === s.slotIndex ? ' picked' : ''));
+        const row = el('button', 'slot-row' + (s.special ? ' special' : ''));
         row.type = 'button';
         const tag = el('span', 'tag');
         row.append(el('span', 't', timeLabel(s.timeSlot)), tag);
@@ -1692,10 +1705,38 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         else if (s.closed) { row.classList.add('closed'); tag.textContent = T('ADMIN_SLOT_CLOSED_TEXT', 'ปิดรับคิว'); can = true; }
         else { tag.textContent = T('ADMIN_SLOT_FREE_TEXT', 'ว่าง'); can = true; }
         row.disabled = !can;
-        if (can) row.onclick = () => { addState.slot = s.slotIndex; renderAddSlots(res); $('addForm').classList.remove('hidden'); };
+        if (can) row.onclick = () => openAddForm(s);
         box.append(row);
       });
-      if (addState.slot) $('addForm').classList.remove('hidden');
+    }
+    // กดรอบเวลา → หน้าข้อมูลติดต่อ (แบบหน้าชำระเงินของลูกค้า ไม่มีโอนเงิน/สลิป) + กรอบสรุปการจอง + ปุ่มยืนยัน
+    function openAddForm(s) {
+      addState.slot = s.slotIndex;
+      const mv = addState.move, box = $('addSummary'); box.innerHTML = '';
+      const row = (k, v, cls) => { const r = el('div', 'summary-row' + (cls ? ' ' + cls : '')); r.append(el('span', '', k), el('strong', '', v)); box.append(r); };
+      const when = (ds, t, special) => `${thaiDayTitle(ds)} · ${timeLabel(t)}${special ? ' (' + T('ADMIN_SPECIAL_PREFIX', 'คิวพิเศษ') + ')' : ''}`;
+      if (mv) {
+        row(T('ADMIN_SUM_FROM', 'ย้ายจาก'), when(mv.dateStr, mv.timeSlot, mv.special || Number(mv.slotIndex) >= 10));
+        row(T('ADMIN_SUM_TO', 'ไปที่'), when(addState.date, s.timeSlot, s.special), 'total');
+      } else {
+        row(T('ADMIN_SUM_DATE', 'วันที่'), thaiDayTitle(addState.date));
+        row(T('ADMIN_SUM_TIME', 'เวลา'), timeLabel(s.timeSlot) + (s.special ? ' (' + T('ADMIN_SPECIAL_PREFIX', 'คิวพิเศษ') + ')' : ''));
+        row(T('ADMIN_SUM_PRICE', 'ราคา'), baht(Number(adminState.cfg.TAROT_PRICE) || 199) + ' ' + T('ADMIN_BAHT', 'บาท'), 'total');
+      }
+      setText('btnAddConfirm', mv ? T('ADMIN_MOVE_CONFIRM_BTN', 'ยืนยันการย้ายคิว') : T('ADMIN_ADD_CONFIRM_BTN', 'ยืนยันการจอง'));
+      $('addDayView').classList.add('hidden'); $('addFormView').classList.remove('hidden');
+      if (histDepth < 3) pushHist();
+      window.scrollTo(0, 0);
+    }
+    // กลับหน้ารอบเวลา (fromBack = ปุ่มย้อนกลับของมือถือ) · กรอกข้อมูลไว้แล้ว (ไม่ใช่ย้ายคิว) จะถามก่อน
+    function closeAddForm(fromBack, force) {
+      if (!force && !addState.move && ($('addFb').value.trim() || $('addPhone').value.trim()) &&
+        !confirm(T('ADMIN_ADD_DISCARD_MSG', 'ยังไม่ได้บันทึก ต้องการทิ้งข้อมูลหรือไม่?'))) return false;
+      if (!addState.move) { $('addFb').value = ''; $('addPhone').value = ''; }
+      addState.slot = 0;
+      $('addFormView').classList.add('hidden'); $('addDayView').classList.remove('hidden');
+      if (!fromBack) popHistTo(2);
+      return true;
     }
     function confirmAdd() {
       const fbName = $('addFb').value.trim(), phone = $('addPhone').value.replace(/[^\d+]/g, '');
@@ -1709,6 +1750,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
           showLoading(false);
           if (!res || !res.ok) { showToast((res && res.message) || T('TXT_056', 'เกิดข้อผิดพลาด: ')); loadAddSlots(date); return; }
           showToast(mv ? T('ADMIN_MOVE_DONE_MSG', 'ย้ายคิวสำเร็จ') : T('ADMIN_ADD_DONE_MSG', 'จองสำเร็จ'));
+          closeAddForm(false, true);   // กลับหน้ารอบเวลาของวันเดิม (รอบที่เพิ่งจองจะเป็น "จองแล้ว")
           resetAdd();
           loadAddPage();
           refreshDates(mv && mv.dateStr && mv.dateStr !== date ? [date, mv.dateStr] : [date]);

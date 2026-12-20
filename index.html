@@ -1120,13 +1120,13 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
             if (failed.indexOf(c.id) < 0) setCachedStatus(c.id, c.status);
           });
           store.set('ticks', tickPending);
-          if (failed.length) { showToast(T('ADMIN_TICK_FAIL_MSG', 'บางคิวติ๊กไม่ได้ (ถูกข้ามหรือยกเลิกแล้ว)')); ensureDays(currentDate(), true); }
+          if (failed.length) { showToast(T('ADMIN_TICK_FAIL_MSG', 'บางคิวกดเสร็จสิ้นไม่ได้ (ถูกข้ามหรือยกเลิกแล้ว)')); ensureDays(currentDate(), true); }
           if (adminState.activeTab === 'tarot') renderTarotView();
           if (Object.keys(tickPending).length) flushTicksSoon(1000);
         })
         .withFailureHandler(() => {
           tickBusy = false;
-          if (!tickWarned) { tickWarned = true; showToast(T('ADMIN_TICK_RETRY_MSG', 'ยังบันทึกติ๊กไม่ได้ จะลองใหม่อัตโนมัติ')); }
+          if (!tickWarned) { tickWarned = true; showToast(T('ADMIN_TICK_RETRY_MSG', 'ยังบันทึกเสร็จสิ้นไม่ได้ จะลองใหม่อัตโนมัติ')); }
           flushTicksSoon(15000);
         })
         .setTarotDoneMany(batch);

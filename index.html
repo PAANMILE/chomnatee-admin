@@ -1226,9 +1226,16 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       store.set('candle9', top);
       requestSlips(top.filter(x => x.slipId).map(x => ({ id: x.slipId, date: todayStr() })), false);
     }
-    // ข้อความสำหรับพิมพ์ด้วย Paperang: ชื่อ / วันเกิด (เดือนเต็ม) / เวลา (ไม่ทราบเวลา = ตัดบรรทัดทิ้ง) / สิ่งที่ขอ / คำอธิษฐาน
+    // ข้อความสำหรับพิมพ์ด้วย Paperang: ชื่อ FB (หัวกระดาษ) / ชื่อ / วันเกิด (เดือนเต็ม) / เวลา (ไม่ทราบเวลา = ตัดบรรทัดทิ้ง) / สิ่งที่ขอ / คำอธิษฐาน
     function candleText(item) {
-      const lines = [(item.fullName || ((item.firstName || '') + ' ' + (item.lastName || ''))).trim()];
+      const lines = [];
+      // บรรทัดชื่อ FB: ไม่มีชื่อ / ยังรอระบุชื่อ / CANDLE_COPY_FB เป็น '-' หรือว่าง → ไม่แสดง
+      const fb = String(item.fbName || '').trim();
+      if (fb && fb !== 'รอระบุชื่อ Facebook') {
+        const fbLine = String(T('CANDLE_COPY_FB', 'FB : {{1}}', fb)).trim();
+        if (fbLine && fbLine !== '-') lines.push(fbLine);
+      }
+      lines.push((item.fullName || ((item.firstName || '') + ' ' + (item.lastName || ''))).trim());
       const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(item.birthDateBE || '').trim());
       lines.push(T('CANDLE_COPY_DATE', 'วันที่ {{1}}', d ? `${Number(d[1])} ${THAI_MONTHS[Number(d[2]) - 1]} ${d[3]}` : String(item.birthDateBE || '')));
       const t = /(\d{1,2})\s*[:.]\s*(\d{2})/.exec(String(item.birthTime || ''));

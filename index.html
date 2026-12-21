@@ -87,7 +87,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .pill.dark{border-radius:12px;padding:4px 10px;line-height:1.4;background:rgba(120,20,14,.55);border-color:rgba(233,189,85,.35);color:var(--gold-light)}
 
 /* toast + loading */
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92%;padding:14px 20px;border-radius:14px;z-index:9999;
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:max-content;max-width:92%;padding:14px 20px;border-radius:14px;z-index:9999;
   background:#fbeed3;color:#2a0e0c;font-weight:700;font-size:1.05rem;text-align:center;white-space:pre-line;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .loading-backdrop{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;
   background:rgba(20,8,7,.88);color:var(--gold-light);font-weight:700;font-size:1.15rem;text-align:center;padding:20px}
@@ -544,10 +544,6 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
     const fmtPhone = p => /^0\d{9}$/.test(p) ? p.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3') : (/^0\d{8}$/.test(p) ? p.replace(/(\d{2})(\d{3})(\d{4})/, '$1-$2-$3') : p);
 
     /* ---------- ปุ่มติดต่อลูกค้า ---------- */
-    // ใส่ {{name}} ในลิงก์ ADMIN_INBOX_URL เพื่อแทนด้วยชื่อ FB ของลูกค้า เช่น https://www.facebook.com/search/people/?q={{name}}
-    function fbInboxUrl(name) {
-      return T('ADMIN_INBOX_URL', 'https://www.facebook.com/search/people/?q={{name}}').trim().replace(/\{\{\s*name\s*\}\}/g, encodeURIComponent(String(name || '')));
-    }
     // ไม่มีเบอร์ / ไม่มีชื่อ FB → ปุ่มสีเทากดไม่ได้ (ปุ่มอื่นอยู่ตำแหน่งเดิมเสมอ)
     function offBtn(cls, label) { const b = btn(cls + ' btn-off', label, () => {}); b.setAttribute('aria-disabled', 'true'); return b; }
     function callBtn(phone) {
@@ -556,22 +552,37 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       a.href = 'tel:' + phone;
       return a;
     }
-    // Android: ลิงก์ facebook.com ถูกแอป Facebook รับไปแล้วเปิดหน้าฟีด (แอปไม่รองรับหน้าค้นหา)
-    // → บังคับเปิดใน Chrome ด้วยลิงก์ intent:// (ถ้าเปิด Chrome ไม่ได้ จะใช้ลิงก์เดิมแทน) · iPhone / คอมพิวเตอร์ใช้ลิงก์เดิม
+    // ปุ่ม Facebook: คัดลอกชื่อ FB ของลูกค้า → ขึ้นข้อความ ~1 วิ → เปิดแอป Facebook ให้อาจารย์วางชื่อในช่องค้นหาเอง
+    // (Facebook ไม่มีลิงก์ที่พาไปโปรไฟล์จากชื่อได้ และแอป Facebook บน Android เปิดหน้าค้นหาจากลิงก์ไม่ได้)
+    // หน้าแอดมินไม่ถูกเปลี่ยนหน้า → กลับมาแล้วอยู่ที่เดิม กดเสร็จสิ้นต่อได้เลย
     const IS_ANDROID = /Android/i.test(navigator.userAgent);
-    function chromeIntent(url) {
-      return 'intent://' + url.replace(/^https?:\/\//i, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+    const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const FB_WEB = 'https://www.facebook.com/';
+    const FB_OPEN_DELAY_MS = 1000;
+    function openFacebookApp() {
+      const app = IS_ANDROID ? 'intent://feed#Intent;scheme=fb;package=com.facebook.katana;end' : (IS_IOS ? 'fb://' : '');
+      if (!app) { window.open(FB_WEB, '_blank', 'noopener'); return; }
+      // ไม่ใส่ลิงก์สำรองใน intent เพราะจะเปิดเว็บทับหน้าแอดมิน → ถ้าไม่มีแอป (หน้าแอดมินยังอยู่บนจอหลัง 1.5 วิ) ค่อยเปิดเว็บในแท็บใหม่
+      let left = false;
+      const onHide = () => { if (document.hidden) left = true; };
+      document.addEventListener('visibilitychange', onHide);
+      location.href = app;
+      setTimeout(() => {
+        document.removeEventListener('visibilitychange', onHide);
+        if (!left && !document.hidden) window.open(FB_WEB, '_blank', 'noopener');
+      }, 1500);
     }
-    // ใช้ลิงก์จริง (<a>) แทน window.open เพื่อไม่ให้แอปค้างหน้าขาวตอนกลับจาก Facebook
     function messengerBtn(name) {
-      if (!name) return offBtn('btn-soft-blue', T('MESSENGER_BTN_TEXT', 'Facebook'));
-      const a = el('a', 'btn btn-soft-blue', T('MESSENGER_BTN_TEXT', 'Facebook'));
-      const url = fbInboxUrl(name);
-      if (IS_ANDROID && /^https:\/\/([\w-]+\.)?facebook\.com\//i.test(url)) { a.href = chromeIntent(url); return a; }
-      a.href = url;
-      // ลิงก์เว็บ (http/https) เปิดแท็บใหม่ ส่วนลิงก์แบบเปิดแอปตรง (เช่น fb://...) ไม่ใส่ target เพื่อไม่ให้ iOS เปิดหน้าต่างขาวซ้อน
-      if (/^https?:/i.test(a.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-      return a;
+      const fb = String(name || '').trim();
+      const label = T('MESSENGER_BTN_TEXT', 'Facebook');
+      if (!fb || fb === 'รอระบุชื่อ Facebook') return offBtn('btn-soft-blue', label);
+      let busy = false;
+      return btn('btn-soft-blue', label, () => {
+        if (busy) return;
+        busy = true;
+        copyText(fb, T('ADMIN_FB_COPIED_MSG', 'คัดลอกชื่อ Facebook แล้ว\nกำลังเข้าแอป...'));
+        setTimeout(() => { busy = false; openFacebookApp(); }, FB_OPEN_DELAY_MS);
+      });
     }
 
     /* ---------- รูปสลิป: เก็บในเครื่อง (IndexedDB) + โหลดล่วงหน้า ---------- */
@@ -1245,8 +1256,8 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       if (prayer) lines.push(prayer);
       return lines.join('\n');
     }
-    function copyText(text) {
-      const done = () => showToast(T('ADMIN_COPIED_MSG', 'คัดลอกแล้ว'));
+    function copyText(text, okMsg) {
+      const done = () => showToast(okMsg || T('ADMIN_COPIED_MSG', 'คัดลอกแล้ว'));
       const fallback = () => {
         const ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
         document.body.append(ta); ta.select();

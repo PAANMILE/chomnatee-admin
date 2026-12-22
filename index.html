@@ -1169,7 +1169,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       else card.append(actionsRow([btn('', T('TXT_085', 'ย้อนกลับ'), () => setTarotDone(s, false))]));
       return card;
     }
-    // ลำดับ: รอดำเนินการ (เรียงตามเวลา) → ข้ามไว้ → เสร็จแล้ว · ไม่แสดงช่องว่าง
+    // ลำดับ: รอดำเนินการ (เรียงตามเวลา) → ข้ามไว้ → เสร็จแล้ว (รอบหลังสุดขึ้นก่อน) · ไม่แสดงช่องว่าง
     function renderTarotQueue(dateStr, v) {
       const box = $('tarotQueueList'); box.innerHTML = '';
       const byTime = (a, b) => slotStart(a.timeSlot) - slotStart(b.timeSlot);
@@ -1186,7 +1186,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       }
       if (done.length) {
         box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_DONE', 'เสร็จแล้ว')} (${done.length})`));
-        done.forEach(s => box.append(tarotCard(s, 'done', dateStr)));
+        done.slice().reverse().forEach(s => box.append(tarotCard(s, 'done', dateStr)));
       }
       loadVisibleSlips(box);
     }
@@ -1277,6 +1277,8 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       [['PENDING', T('ADMIN_SECTION_PENDING', 'รอดำเนินการ')], ['SKIPPED', T('ADMIN_SECTION_SKIPPED', 'ข้ามไว้')], ['DONE', T('ADMIN_CANDLE_DONE_BADGE', 'เสร็จแล้ว')]].forEach(([key, title]) => {
         const list = items.filter(x => x.status === key);
         if (!list.length) return;
+        // เสร็จแล้ว: กดเสร็จล่าสุดขึ้นบนสุด (ไม่มี doneAt ใช้เวลาจ่าย/จองแทน)
+        if (key === 'DONE') list.sort((p, q) => String(q.doneAt || q.paidAt || q.bookedAt || '').localeCompare(String(p.doneAt || p.paidAt || p.bookedAt || '')));
         box.append(el('h3', 'group-title', `${title} (${list.length})`));
         list.forEach(item => {
           const card = el('div', 'queue-card');
@@ -1293,9 +1295,12 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       });
       loadVisibleSlips(box);
     }
+    // เวลาไทยตอนนี้ 'yyyy-MM-dd HH:mm:ss' (doneAt จากเซิร์ฟเวอร์เป็น HH:mm — เทียบเป็นข้อความได้) — ใช้เรียงการ์ดที่เพิ่งกดเสร็จก่อนได้ข้อมูลใหม่
+    function bkkStamp() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19).replace('T', ' '); }
     function changeCandle(ids, status) {
       if (!ids.length) return;
-      (adminState.candle || []).forEach(x => { if (ids.indexOf(x.bookingId) >= 0) x.status = status; });
+      const nowAt = bkkStamp();
+      (adminState.candle || []).forEach(x => { if (ids.indexOf(x.bookingId) >= 0) { x.status = status; x.doneAt = status === 'DONE' ? nowAt : ''; } });
       const keep = (adminState.candle || []).slice().sort((p, q) => String(p.paidAt || '').localeCompare(String(q.paidAt || '')));
       renderCandleQueue(keep);
       candlePending++; candleSeq++;             // ข้อมูลที่กำลังโหลดอยู่เป็นของก่อนกด → ไม่เอามาทับ
@@ -1808,13 +1813,14 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       }
       const days = (from, to) => { const o = {}; for (let d = from; d <= to; d = addDays(d, 1)) o[d] = day(d); return o; };
       const CFG = { CANDLE_PRINT_TEXT: 'ทำเทียนสืบชะตา\nสะเดาะเคราะห์\n(คำอธิษฐานจากชีต Config)' };
+      const doneAtDemo = {};
       const candle = () => [
         ['CD-DEMO-1', 'สมชาย', 'ใจงาม', '12/03/2530', '09:30', 'ขอให้การงานราบรื่น ได้เลื่อนตำแหน่ง', 'Somchai Jai'],
         ['CD-DEMO-2', 'วรรณา', 'สุขสันต์', '01/07/2523', 'ไม่ทราบ', 'สุขภาพแข็งแรง ครอบครัวมีความสุข', 'Wanna S'],
         ['CD-DEMO-3', 'ธนา', 'มีโชค', '29/02/2528', '14:07', 'การเงินคล่องตัว', 'Thana M']
       ].map(([id, f, l, bd, bt, w, fb], i) => ({
         bookingId: id, bookedAt: addDays(todayStr(), -i) + ' 10:0' + i, paidAt: addDays(todayStr(), -i) + ' 10:1' + i, firstName: f, lastName: l, fullName: f + ' ' + l,
-        birthDateBE: bd, birthTime: bt, wishDetail: w, fbName: fb, amount: 399, status: over[id] || 'PENDING',
+        birthDateBE: bd, birthTime: bt, wishDetail: w, fbName: fb, amount: 399, status: over[id] || 'PENDING', doneAt: doneAtDemo[id] || '',
         phone: '08123456' + (70 + i), slipId: 'demo-candle-' + (i + 1), slipUrl: ''
       }));
       const slipSvg = id => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
@@ -1832,7 +1838,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
         },
         setTarotDoneMany: changes => { (changes || []).forEach(c => { over[c.id] = c.status; }); return { ok: true, failed: [] }; },
         getAdminCandleBookings: () => ({ ok: true, items: candle() }),
-        setCandleStatus: (ids, st) => { (ids || []).forEach(id => { over[id] = st; }); return { ok: true }; },
+        setCandleStatus: (ids, st) => { (ids || []).forEach(id => { over[id] = st; doneAtDemo[id] = st === 'DONE' ? new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 19).replace('T', ' ') : ''; }); return { ok: true }; },
         getSlipImages: ids => { const o = {}; (ids || []).forEach(id => { o[id] = slipSvg(id); }); return o; },
         getAdminClosedDatesMonth: (y, m) => {
           const t = todayStr(), n = new Date(y, m + 1, 0).getDate(), out = [];

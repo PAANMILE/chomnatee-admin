@@ -215,6 +215,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
 .q-headrow .btn{width:84px;flex:none;min-height:46px;padding:6px 4px;font-size:1rem;border-radius:12px}
 @media (max-width:380px){.q-headrow .q-pill{font-size:.86rem;padding:8px 4px}.q-headrow .btn{width:74px;font-size:.92rem}}
 .q-headrow .btn.grow{flex:1;width:auto}
+.btn.tarot-copy{min-height:46px;margin-bottom:12px;border-radius:12px;font-size:1rem}
 .q-actions.one{grid-template-columns:1fr}
 .q-actions.one .btn{white-space:normal}
 .no-slip{width:88px;aspect-ratio:3/4;border-radius:10px;border:1.5px dashed var(--border-gold);display:flex;align-items:center;justify-content:center;text-align:center;
@@ -1169,6 +1170,34 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       else card.append(actionsRow([btn('', T('TXT_085', 'ย้อนกลับ'), () => setTarotDone(s, false))]));
       return card;
     }
+    // เบอร์สำหรับข้อความคัดลอก: 10 หลัก = 081-234-5678 · 9 หลัก = 02-123-4567 · แบบอื่นคงเดิม · ไม่มี = '-'
+    function dashPhone(p) {
+      const raw = String(p || '').trim(), d = raw.replace(/\D/g, '');
+      if (!raw) return '-';
+      if (/^0\d{9}$/.test(d)) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+      if (/^0\d{8}$/.test(d)) return `${d.slice(0, 2)}-${d.slice(2, 5)}-${d.slice(5)}`;
+      return raw;
+    }
+    // ข้อความสรุปคิวดูดวงของวัน (ปุ่ม "กดเพื่อคัดลอกข้อมูล" ใต้วันที่)
+    // วันที่ / บรรทัดว่าง / คิวที่จ่ายแล้วเรียงตามเวลา (รวมคิวพิเศษ · เสร็จแล้วมีป้าย) → คิวที่ข้ามไว้ท้ายสุด · คั่นด้วยเส้นระหว่างคิว
+    function tarotDayText(dateStr, paid, skipped) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const days = T('THAI_WEEKDAYS', 'อาทิตย์,จันทร์,อังคาร,พุธ,พฤหัสบดี,ศุกร์,เสาร์').split(',');
+      const head = T('ADMIN_TAROT_COPY_DATE', 'วัน {{1}} ที่ {{2}} {{3}} {{4}}', (days[new Date(y, m - 1, d).getDay()] || '').trim(), d, THAI_MONTHS[m - 1], y + 543);
+      const tagOf = (tag, line) => { tag = String(tag || '').trim(); return tag && tag !== '-' ? tag + ' ' + line : line; };
+      const block = (s, tag) => {
+        const special = s.special || Number(s.slotIndex) >= 10;
+        const title = special ? T('ADMIN_TAROT_COPY_SPECIAL', 'คิวพิเศษ - {{1}}', timeLabel(s.timeSlot))
+          : T('ADMIN_TAROT_COPY_QUEUE', 'คิวที่ {{1}} - {{2}}', s.slotIndex, timeLabel(s.timeSlot));
+        const fb = String(s.fbName || '').trim();
+        return [tagOf(tag, title),
+          T('ADMIN_TAROT_COPY_FB', 'FB: {{1}}', fb && fb !== 'รอระบุชื่อ Facebook' ? fb : '-'),
+          T('ADMIN_TAROT_COPY_PHONE', 'เบอร์ : {{1}}', dashPhone(s.phone))].join('\n');
+      };
+      const blocks = paid.map(s => block(s, isDone(dateStr, s) ? T('ADMIN_TAROT_COPY_DONE_TAG', '(เสร็จแล้ว)') : ''))
+        .concat(skipped.map(s => block(s, T('ADMIN_TAROT_COPY_SKIP_TAG', '(ข้ามไว้)'))));
+      return head + '\n\n' + blocks.join('\n' + T('ADMIN_TAROT_COPY_SEP', '-------------------') + '\n');
+    }
     // ลำดับ: รอดำเนินการ (เรียงตามเวลา) → ข้ามไว้ → เสร็จแล้ว (รอบหลังสุดขึ้นก่อน) · ไม่แสดงช่องว่าง
     function renderTarotQueue(dateStr, v) {
       const box = $('tarotQueueList'); box.innerHTML = '';
@@ -1176,6 +1205,11 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       const booked = v.slots.filter(s => s.booked).sort(byTime);
       const upcoming = booked.filter(s => !isDone(dateStr, s)), done = booked.filter(s => isDone(dateStr, s));
       if (!booked.length && !v.skipped.length) { box.append(el('p', 'empty-note', T('ADMIN_TAROT_EMPTY', 'ยังไม่มีคิวในวันนี้'))); return; }
+      const paid = booked.filter(s => !s.awaitingPayment);
+      if (paid.length || v.skipped.length) {
+        const copy = btn('tarot-copy', T('ADMIN_COPY_BTN', 'กดเพื่อคัดลอกข้อมูล'), () => copyText(tarotDayText(dateStr, paid, v.skipped.slice().sort(byTime))));
+        box.append(copy);
+      }
       upcoming.forEach(s => box.append(tarotCard(s, 'normal', dateStr)));
       if (v.skipped.length) {
         box.append(el('h3', 'group-title', `${T('ADMIN_SECTION_SKIPPED', 'ข้ามไว้')} (${v.skipped.length})`));

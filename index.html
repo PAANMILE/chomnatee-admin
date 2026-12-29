@@ -1207,7 +1207,7 @@ input.invalid{border-color:var(--closed-border);box-shadow:0 0 0 3px rgba(224,10
       if (!booked.length && !v.skipped.length) { box.append(el('p', 'empty-note', T('ADMIN_TAROT_EMPTY', 'ยังไม่มีคิวในวันนี้'))); return; }
       const paid = booked.filter(s => !s.awaitingPayment);
       if (paid.length || v.skipped.length) {
-        const copy = btn('tarot-copy', T('ADMIN_COPY_BTN', 'กดเพื่อคัดลอกข้อมูล'), () => copyText(tarotDayText(dateStr, paid, v.skipped.slice().sort(byTime))));
+        const copy = btn('tarot-copy', T('ADMIN_TAROT_COPY_BTN', 'กดเพื่อคัดลอกข้อมูลทั้งหมด'), () => copyText(tarotDayText(dateStr, paid, v.skipped.slice().sort(byTime))));
         box.append(copy);
       }
       upcoming.forEach(s => box.append(tarotCard(s, 'normal', dateStr)));
